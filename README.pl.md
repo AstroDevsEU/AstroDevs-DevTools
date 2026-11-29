@@ -133,6 +133,6 @@ Kod na licencji [MIT](LICENSE). Nazwa **AstroDevs**, znak „AD”, logo, banery
 ---
 
 <p align="center">
-  <img src="docs/emotes/astronaut.png" height="48" alt=""><br>
+  <img src="icons/mark.png" height="36" alt="AstroDevs"><br>
   <sub>Zrobione przez <a href="https://astrodevs.eu">AstroDevs Studio</a> · Europa <img src="docs/emotes/planet.png" height="14" alt=""></sub>
 </p>

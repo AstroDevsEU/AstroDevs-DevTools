@@ -150,7 +150,7 @@ function renderScores() {
   for (const k of Object.keys(NAMES)) {
     const v = scores[k];
     const d = document.createElement("div"); d.className = "score";
-    d.innerHTML = "<b></b><span></span>";
+    d.innerHTML = "<img class=\"em\" src=\"icons/emotes/" + { perf: "bolt", resp: "phone", a11y: "eye", sec: "shield", seo: "search" }[k] + ".png\" alt=\"\"><b></b><span></span>";
     d.querySelector("b").textContent = v == null ? "–" : v;
     if (v != null) d.querySelector("b").style.color = color(v);
     d.querySelector("span").textContent = NAMES[k];

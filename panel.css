@@ -161,3 +161,6 @@ table.data button { padding: 1px 7px; font-size: 11px; }
 .sp-dc .img { margin-top: 12px; border-radius: 4px; max-width: 100%; aspect-ratio: 1.91/1; background: #1e1f22 center/cover no-repeat; }
 .clamp1 { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
 .clamp2 { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+img.em { width: 16px; height: 16px; image-rendering: pixelated; vertical-align: -3px; margin-right: 6px; }
+.score img.em { width: 28px; height: 28px; float: right; margin: 0; opacity: .9; }

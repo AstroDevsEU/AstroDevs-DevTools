@@ -135,6 +135,6 @@ Code is [MIT](LICENSE) licensed. The **AstroDevs** name, the "AD" mark, logos, b
 ---
 
 <p align="center">
-  <img src="docs/emotes/astronaut.png" height="48" alt=""><br>
+  <img src="icons/mark.png" height="36" alt="AstroDevs"><br>
   <sub>Made by <a href="https://astrodevs.eu">AstroDevs Studio</a> · Europe <img src="docs/emotes/planet.png" height="14" alt=""></sub>
 </p>
