@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="icons/mark.png" alt=""><span class="name">Astro<span>Devs</span></span><span class="tag">DevTools</span></div>
+  <nav id="tabs">
+    <button data-tab="overview" class="active">Przegląd</button>
+    <button data-tab="perf">Wydajność</button>
+    <button data-tab="resp">Responsywność</button>
+    <button data-tab="a11y">Fokus i dostępność</button>
+    <button data-tab="sec">Bezpieczeństwo</button>
+    <button data-tab="seo">SEO</button>
+    <button data-tab="net">Sieć</button>
+    <span class="nav-sep"></span>
+    <button data-tab="device">Urządzenia</button>
+    <button data-tab="links">Linki</button>
+    <button data-tab="design">Kolory i fonty</button>
+    <button data-tab="social">Udostępnianie</button>
+    <button data-tab="report">Raport</button>
+  </nav>
+  <div class="actions">
+    <button id="unlock" title="Neutralizuje blokady DevTools na stronach (debugger, F12, prawy klik, wykrywanie). Działa po przeładowaniu strony.">Odblokuj DevTools: …</button>
+    <button id="scanAll" class="primary">Skanuj wszystko</button>
+    <button id="reload" title="Przeładuj stronę z pominięciem cache">Przeładuj bez cache</button>
+  </div>
+</header>
+
+<main>
+  <section id="overview" class="tab active">
+    <div id="scores" class="scores"></div>
+    <h2>Informacje o stronie</h2>
+    <table id="overviewTable" class="kv"></table>
+  </section>
+
+  <section id="perf" class="tab">
+    <div class="live">
+      <div class="live-head">
+        <h2>Odświeżanie na żywo</h2>
+        <button id="fpsToggle">Start pomiaru FPS</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="fpsNow">–</b><span>FPS teraz</span></div>
+        <div class="stat"><b id="fpsHz">–</b><span>Odświeżanie ekranu</span></div>
+        <div class="stat"><b id="fpsMin">–</b><span>Min FPS</span></div>
+        <div class="stat"><b id="fpsJank">–</b><span>Przycięte klatki</span></div>
+        <div class="stat"><b id="frameTime">–</b><span>Śr. czas klatki</span></div>
+        <div class="stat"><b id="heap">–</b><span>Pamięć JS</span></div>
+      </div>
+      <canvas id="fpsChart" height="90"></canvas>
+      <p class="hint">Przewijaj stronę albo klikaj animacje w trakcie pomiaru. Częstotliwość ekranu jest liczona z mediany odstępu między klatkami (requestAnimationFrame).</p>
+    </div>
+    <div class="bar"><button data-scan="perf" class="primary">Analizuj wydajność</button></div>
+    <div id="perfResults" class="results"></div>
+  </section>
+
+  <section id="resp" class="tab">
+    <div class="bar">
+      <button data-scan="resp" class="primary">Analizuj responsywność</button>
+      <span class="hint">Do testu innych rozmiarów: Ctrl+Shift+M w DevTools, potem kliknij skan jeszcze raz.</span>
+    </div>
+    <div id="respResults" class="results"></div>
+  </section>
+
+  <section id="a11y" class="tab">
+    <div class="bar">
+      <button data-scan="a11y" class="primary">Analizuj fokus i dostępność</button>
+      <button id="tabOrder">Pokaż kolejność Tab</button>
+      <button id="focusTrack">Śledź fokus</button>
+    </div>
+    <div id="focusNow" class="focus-now hidden"></div>
+    <p class="hint">Test fokusu na chwilę ustawia fokus na każdym przycisku i linku i porównuje style. Jeśli strona otwiera coś na fokus, może to mignąć.</p>
+    <div id="a11yResults" class="results"></div>
+  </section>
+
+  <section id="sec" class="tab">
+    <div class="bar">
+      <button data-scan="sec" class="primary">Analizuj bezpieczeństwo</button>
+      <button id="secProbe" title="Wysyła ok. 60 żądań GET do tego samego serwera (.git, .env, backupy, phpinfo, panele…)">Test wrażliwych plików (aktywny)</button>
+    </div>
+    <p class="hint">Analiza jest pasywna: nagłówki, cookies, biblioteki z CVE, sekrety i DOM XSS w kodzie JS, CSRF, open redirect, wycieki. Test aktywny odpytuje serwer o ~50 znanych wrażliwych ścieżek. Używaj go na swoich stronach i u klientów, którzy się na to zgodzili.</p>
+    <div id="secResults" class="results"></div>
+  </section>
+
+  <section id="seo" class="tab">
+    <div class="bar"><button data-scan="seo" class="primary">Analizuj SEO</button></div>
+    <div id="seoResults" class="results"></div>
+  </section>
+
+  <section id="device" class="tab">
+    <h2>Symulator urządzeń i sieci</h2>
+    <div class="cols">
+      <div class="card-box">
+        <h3>Urządzenie</h3>
+        <div id="devList" class="chips"></div>
+        <div class="bar">
+          <label>Szer. <input id="devW" type="number" min="200" max="4000" style="width:78px"></label>
+          <label>Wys. <input id="devH" type="number" min="200" max="4000" style="width:78px"></label>
+          <label>DPR <input id="devDpr" type="number" step="0.25" min="1" max="4" style="width:60px"></label>
+          <label><input id="devTouch" type="checkbox"> dotyk</label>
+          <button id="devRotate">⟲ Obróć</button>
+        </div>
+      </div>
+      <div class="card-box">
+        <h3>Sieć</h3>
+        <div id="netList" class="chips"></div>
+        <h3>Procesor</h3>
+        <div id="cpuList" class="chips"></div>
+      </div>
+    </div>
+    <div class="bar">
+      <button id="emuApply" class="primary">Zastosuj i przeładuj</button>
+      <button id="emuReset">Resetuj</button>
+      <button id="shotView">Zrzut ekranu</button>
+      <button id="shotFull">Zrzut całej strony</button>
+      <span id="emuState" class="hint"></span>
+    </div>
+    <p class="hint">Działa przez chrome.debugger, więc Brave pokaże pasek „AstroDevs DevTools debuguje tę przeglądarkę”. To normalne. Pasek znika po „Resetuj” albo po zamknięciu F12. Po zmianie urządzenia przeskanuj stronę jeszcze raz, a wyniki będą dla tego ekranu i łącza.</p>
+  </section>
+
+  <section id="links" class="tab">
+    <div class="bar">
+      <button id="linksScan" class="primary">Sprawdź wszystkie linki</button>
+      <label><input type="checkbox" id="linksExt" checked> także zewnętrzne</label>
+      <label><input type="checkbox" id="linksRes"> także obrazy, skrypty, CSS</label>
+      <span id="linksProg" class="hint"></span>
+    </div>
+    <div id="linksOut" class="results"></div>
+  </section>
+
+  <section id="design" class="tab">
+    <div class="bar">
+      <button id="paletteScan" class="primary">Analizuj kolory i fonty</button>
+      <button id="eyedrop">🎯 Pipeta</button>
+      <span id="eyeOut" class="eye-out"></span>
+    </div>
+    <p class="hint">Kliknij próbkę, żeby skopiować HEX. Shift+klik pokazuje element na stronie. Pipeta pobiera kolor z dowolnego miejsca na ekranie.</p>
+    <div id="paletteOut"></div>
+  </section>
+
+  <section id="social" class="tab">
+    <div class="bar"><button id="socialScan" class="primary">Pokaż podgląd udostępnienia</button></div>
+    <div id="socialChecks" class="results"></div>
+    <div id="socialOut" class="social-grid"></div>
+  </section>
+
+  <section id="report" class="tab">
+    <h2>Generuj raport strony</h2>
+    <div class="report-box">
+      <label class="field">Format
+        <select id="rpFormat">
+          <option value="html">HTML – raport w kolorach AstroDevs (do wysłania klientowi)</option>
+          <option value="pdf">PDF – otwórz raport i zapisz przez Ctrl+P</option>
+          <option value="md">Markdown – kopiuj do schowka (GitHub, Notion, Discord)</option>
+          <option value="mdfile">Markdown – pobierz plik .md</option>
+          <option value="csv">CSV – tabela do Excela / Google Sheets</option>
+          <option value="json">JSON – surowe dane</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="rpRescan" checked> Przeskanuj stronę od nowa przed raportem</label>
+      <label><input type="checkbox" id="rpOverview" checked> Dołącz informacje o stronie (technologie, czasy, UA)</label>
+      <label><input type="checkbox" id="rpItems" checked> Dołącz listy elementów (selektory, max 25 na test)</label>
+      <label><input type="checkbox" id="rpIssues"> Tylko problemy i ostrzeżenia (bez zaliczonych testów)</label>
+      <div><button id="reportGo" class="primary">Generuj</button></div>
+    </div>
+    <p class="hint">Raport obejmuje wszystkie kategorie z wynikami 0–100, listę najważniejszych problemów i szczegóły każdego testu. Wersja do druku i PDF automatycznie przełącza się na jasny motyw.</p>
+  </section>
+
+  <section id="net" class="tab">
+    <div class="bar">
+      <input id="netFilter" placeholder="Filtruj URL…">
+      <select id="netType">
+        <option value="">Wszystkie typy</option>
+        <option>document</option><option>script</option><option>stylesheet</option>
+        <option>image</option><option>font</option><option>xhr</option><option>fetch</option><option>media</option><option>other</option>
+      </select>
+      <label><input type="checkbox" id="netErrors"> tylko błędy</label>
+      <button id="netClear">Wyczyść</button>
+      <span id="netSummary" class="hint"></span>
+    </div>
+    <table class="net">
+      <thead><tr><th>Status</th><th>Metoda</th><th>Typ</th><th>Rozmiar</th><th>Czas</th><th>URL</th></tr></thead>
+      <tbody id="netBody"></tbody>
+    </table>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+<script src="panel.js"></script>
+<script src="devices.js"></script>
+<script src="links.js"></script>
+<script src="design.js"></script>
+<script src="social.js"></script>
+</body>
+</html>
