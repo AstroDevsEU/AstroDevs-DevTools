@@ -3,128 +3,138 @@
 </p>
 
 <p align="center">
-  <b>Własna zakładka w F12 do audytu stron: wydajność, dostępność, bezpieczeństwo, SEO i raporty dla klienta.</b><br>
-  Rozszerzenie do Brave, Chrome i Edge · Manifest V3 · bez serwera, bez zbierania danych
+  <img src="docs/emotes/flag_gb.png" height="16" alt=""> <b>English</b> &nbsp;·&nbsp; <a href="README.pl.md"><img src="docs/emotes/flag_pl.png" height="16" alt=""> Polski</a>
+</p>
+
+<p align="center">
+  <b>Your own F12 tab for website audits: performance, accessibility, security, SEO and client-ready reports.</b><br>
+  Extension for Brave, Chrome and Edge · Manifest V3 · no server, no data collection
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Manifest-V3-ffffff?style=flat-square&labelColor=111111" alt="Manifest V3">
-  <img src="https://img.shields.io/badge/Brave%20·%20Chrome%20·%20Edge-działa-ffffff?style=flat-square&labelColor=111111" alt="Przeglądarki">
-  <img src="https://img.shields.io/badge/licencja-MIT-ffffff?style=flat-square&labelColor=111111" alt="MIT">
-  <img src="https://img.shields.io/badge/zależności-0-ffffff?style=flat-square&labelColor=111111" alt="Zero zależności">
+  <img src="https://img.shields.io/badge/Brave%20·%20Chrome%20·%20Edge-supported-ffffff?style=flat-square&labelColor=111111" alt="Browsers">
+  <img src="https://img.shields.io/badge/license-MIT-ffffff?style=flat-square&labelColor=111111" alt="MIT">
+  <img src="https://img.shields.io/badge/dependencies-0-ffffff?style=flat-square&labelColor=111111" alt="Zero dependencies">
 </p>
 
 ---
 
-![Przegląd](docs/screenshots/01-overview.png)
+![Overview](docs/screenshots/01-overview.png)
 
-## Co potrafi
+## <img src="docs/emotes/rocket.png" height="28" align="top" alt=""> Features
 
-| Zakładka               | Co sprawdza                                                                                                                         |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Przegląd**           | Wynik 0–100 dla każdej kategorii, wykryte technologie (Next, React, Vue, Astro, WordPress, Tailwind…), czasy ładowania, rozmiar DOM |
-| **Wydajność**          | FPS i częstotliwość ekranu na żywo, Web Vitals (LCP, CLS, INP, FCP, TTFB), long tasks, ciężkie obrazy, skrypty blokujące            |
-| **Responsywność**      | Meta viewport, breakpointy z CSS, poziomy scroll, za mały tekst, cele dotyku < 24 / 44 px, treść tylko na `:hover`                  |
-| **Fokus i dostępność** | Widoczność fokusu na każdym przycisku, kontrast obrysu, zasłonięty fokus, kolejność Tab na stronie, etykiety, alt, kontrast WCAG    |
-| **Bezpieczeństwo**     | Nagłówki (CSP, HSTS…), cookies, biblioteki z CVE, sekrety i DOM XSS w JS, CSRF, open redirect, opcjonalny test wrażliwych plików    |
-| **SEO**                | Tytuł, description, H1, canonical, Open Graph, JSON-LD, puste linki                                                                 |
-| **Sieć**               | Lista żądań na żywo z filtrem i błędami                                                                                             |
-| **Urządzenia**         | Emulacja telefonów i tabletów, wolnego łącza (3G/4G/offline) i słabszego CPU, zrzuty ekranu całej strony                            |
-| **Linki**              | Martwe linki, przekierowania, timeouty, `http://` na https                                                                          |
-| **Kolory i fonty**     | Paleta strony, zmienne CSS, kontrast par tekst/tło, typografia, pipeta                                                              |
-| **Udostępnianie**      | Podgląd linku w Google, Facebooku, X, LinkedInie i Discordzie                                                                       |
-| **Raport**             | HTML w kolorach AstroDevs, PDF, Markdown, CSV i JSON                                                                                |
+| | Tab | What it checks |
+|:-:|---|---|
+| <img src="docs/emotes/stats.png" height="24" alt=""> | **Overview** | 0–100 score per category, detected stack (Next, React, Vue, Astro, WordPress, Tailwind…), load timings, DOM size |
+| <img src="docs/emotes/bolt.png" height="24" alt=""> | **Performance** | Live FPS and screen refresh rate, Web Vitals (LCP, CLS, INP, FCP, TTFB), long tasks, heavy images, render-blocking scripts |
+| <img src="docs/emotes/phone.png" height="24" alt=""> | **Responsiveness** | Meta viewport, CSS breakpoints, horizontal scroll, tiny text, tap targets < 24 / 44 px, hover-only content |
+| <img src="docs/emotes/eye.png" height="24" alt=""> | **Focus & accessibility** | Focus visibility on every control, outline contrast, obscured focus, on-page Tab order, labels, alt text, WCAG contrast |
+| <img src="docs/emotes/shield.png" height="24" alt=""> | **Security** | Headers (CSP, HSTS…), cookie flags, libraries with known CVEs, secrets and DOM XSS in JS, CSRF, open redirects, optional exposed-files test |
+| <img src="docs/emotes/search.png" height="24" alt=""> | **SEO** | Title, description, H1, canonical, Open Graph, JSON-LD, empty links |
+| <img src="docs/emotes/wifi.png" height="24" alt=""> | **Network** | Live request list with filters and errors |
+| <img src="docs/emotes/laptop.png" height="24" alt=""> | **Devices** | Phone and tablet emulation, slow network (3G / 4G / offline), CPU throttling, full-page screenshots |
+| <img src="docs/emotes/link.png" height="24" alt=""> | **Links** | Broken links, redirects, timeouts, `http://` on HTTPS pages |
+| <img src="docs/emotes/palette.png" height="24" alt=""> | **Colors & fonts** | Page palette, CSS variables, text/background contrast, typography, eyedropper |
+| <img src="docs/emotes/send.png" height="24" alt=""> | **Sharing** | Link previews for Google, Facebook, X, LinkedIn and Discord |
+| <img src="docs/emotes/receipt.png" height="24" alt=""> | **Report** | HTML in AstroDevs style, PDF, Markdown, CSV and JSON |
 
-Każdy znaleziony element można kliknąć, a wtedy podświetla się na stronie i otwiera w zakładce Elements.
+Every finding is clickable: it gets highlighted on the page and opened in the Elements panel.
 
-## Instalacja
+## <img src="docs/emotes/package.png" height="28" align="top" alt=""> Installation
 
-Rozszerzenie nie jest jeszcze w Chrome Web Store. Instalujesz je z folderu:
+The extension is not in the Chrome Web Store yet, so you install it from source:
 
 ```bash
 git clone https://github.com/AstroDevs/AstroDevs-DevTools.git
 ```
 
-1. Otwórz `brave://extensions`, `chrome://extensions` albo `edge://extensions`.
-2. Włącz **Tryb dewelopera** (prawy górny róg).
-3. Kliknij **Załaduj rozpakowane** i wskaż folder `AstroDevs-DevTools`.
-4. Otwórz dowolną stronę, wciśnij **F12** i przejdź do zakładki **AstroDevs DevTools** (czasem schowana pod `»`).
-
-Aktualizacja: `git pull`, potem ↻ przy rozszerzeniu i ponowne otwarcie F12.
-
-## Zrzuty ekranu
-
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/02-perf.png" alt="Wydajność"><br><sub><b>Wydajność</b>: FPS na żywo i Web Vitals</sub></td>
-    <td width="50%"><img src="docs/screenshots/03-a11y.png" alt="Fokus i dostępność"><br><sub><b>Fokus i dostępność</b>: test każdego przycisku</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/04-sec.png" alt="Bezpieczeństwo"><br><sub><b>Bezpieczeństwo</b>: nagłówki, cookies, kod JS</sub></td>
-    <td><img src="docs/screenshots/05-design.png" alt="Kolory i fonty"><br><sub><b>Kolory i fonty</b>: paleta i kontrast</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/06-social.png" alt="Udostępnianie"><br><sub><b>Udostępnianie</b>: podgląd w serwisach</sub></td>
-    <td><img src="docs/screenshots/07-device.png" alt="Urządzenia"><br><sub><b>Urządzenia</b>: telefony, sieć i CPU</sub></td>
+    <td width="25%" valign="top"><img src="docs/emotes/step-1.png" height="40" alt=""><br><sub>01</sub><br><b>Open extensions</b><br><sub><code>brave://extensions</code>, <code>chrome://extensions</code> or <code>edge://extensions</code></sub></td>
+    <td width="25%" valign="top"><img src="docs/emotes/step-2.png" height="40" alt=""><br><sub>02</sub><br><b>Developer mode</b><br><sub>Toggle it on in the top-right corner.</sub></td>
+    <td width="25%" valign="top"><img src="docs/emotes/step-3.png" height="40" alt=""><br><sub>03</sub><br><b>Load unpacked</b><br><sub>Select the <code>AstroDevs-DevTools</code> folder.</sub></td>
+    <td width="25%" valign="top"><img src="docs/emotes/step-4.png" height="40" alt=""><br><sub>04</sub><br><b>Press F12</b><br><sub>Open the <b>AstroDevs DevTools</b> tab (sometimes hidden under <code>»</code>).</sub></td>
   </tr>
 </table>
 
-### Raport dla klienta
+To update: `git pull`, click ↻ on the extension card and reopen F12.
 
-![Raport](docs/screenshots/08-report.png)
+## <img src="docs/emotes/camera.png" height="28" align="top" alt=""> Screenshots
 
-Raport HTML jest samodzielnym plikiem z logo i wynikami. Do druku i PDF sam przełącza się na jasny motyw.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/02-perf.png" alt="Performance"><br><sub><b>Performance</b>: live FPS and Web Vitals</sub></td>
+    <td width="50%"><img src="docs/screenshots/03-a11y.png" alt="Focus and accessibility"><br><sub><b>Focus &amp; accessibility</b>: every control tested</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/04-sec.png" alt="Security"><br><sub><b>Security</b>: headers, cookies, JavaScript</sub></td>
+    <td><img src="docs/screenshots/05-design.png" alt="Colors and fonts"><br><sub><b>Colors &amp; fonts</b>: palette and contrast</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/06-social.png" alt="Sharing"><br><sub><b>Sharing</b>: previews across platforms</sub></td>
+    <td><img src="docs/screenshots/07-device.png" alt="Devices"><br><sub><b>Devices</b>: phones, network and CPU</sub></td>
+  </tr>
+</table>
 
-## Uprawnienia
+### <img src="docs/emotes/receipt.png" height="22" align="top" alt=""> Client report
 
-Rozszerzenie prosi o szerokie uprawnienia, więc wyjaśniamy, po co jest każde z nich:
+![Report](docs/screenshots/08-report.png)
 
-| Uprawnienie                  | Po co                                                                                    |
-| ---------------------------- | ---------------------------------------------------------------------------------------- |
-| `<all_urls>`                 | analiza dowolnej strony, sprawdzanie linków bez blokady CORS                             |
-| `cookies`                    | test flag Secure / HttpOnly / SameSite, także dla cookies niewidocznych z JS             |
-| `debugger`                   | emulacja urządzeń, sieci i CPU oraz zrzuty ekranu (Brave pokazuje wtedy żółty pasek)     |
-| `scripting`                  | odblokowanie DevTools na stronach, które je blokują, i sprzątanie nakładek po zamknięciu F12 |
-| `storage`                    | zapamiętanie ustawień                                                                    |
+The HTML report is a single self-contained file with your scores and findings. It switches to a light theme automatically when printed or saved as PDF.
 
-**Nic nie jest wysyłane na zewnątrz.** Rozszerzenie nie ma serwera, analityki ani telemetrii, a cały kod jest w tym repozytorium.
+> The interface and reports are currently in Polish. An English UI is planned.
 
-## Odblokowanie DevTools
+## <img src="docs/emotes/key.png" height="28" align="top" alt=""> Permissions
 
-Niektóre strony blokują F12: pętlami `debugger`, przechwytywaniem klawiszy, blokadą prawego przycisku albo wykrywaniem otwartych DevTools. Przycisk **Odblokuj DevTools** (domyślnie włączony) neutralizuje te sztuczki, żeby dało się normalnie analizować stronę. Działa tylko w Twojej przeglądarce i niczego nie zmienia po stronie serwera.
+The extension asks for broad permissions, so here is exactly why each one is needed:
 
-## Odpowiedzialne użycie
+| Permission | Why |
+|---|---|
+| `<all_urls>` | analyse any page, check links without CORS restrictions |
+| `cookies` | check Secure / HttpOnly / SameSite flags, including cookies hidden from JavaScript |
+| `debugger` | device, network and CPU emulation, screenshots (Brave shows a yellow bar while active) |
+| `scripting` | DevTools unlock on sites that block it, cleaning up overlays after F12 is closed |
+| `storage` | remember settings |
 
-**Test wrażliwych plików** w zakładce Bezpieczeństwo jest aktywny: wysyła ok. 50 zapytań GET do serwera badanej strony (`.git`, `.env`, kopie zapasowe, panele administracyjne). Uruchamiaj go tylko na własnych stronach albo za zgodą właściciela. Pozostałe testy są pasywne i analizują wyłącznie to, co strona już załadowała.
+<img src="docs/emotes/shield.png" height="18" alt=""> **Nothing is ever sent anywhere.** No server, no analytics, no telemetry. All the code is in this repository.
 
-Luki zgłaszaj zgodnie z [SECURITY.md](SECURITY.md).
+## <img src="docs/emotes/unlock.png" height="28" align="top" alt=""> DevTools unlock
 
-## Struktura
+Some sites block F12 with `debugger` loops, captured shortcuts, disabled right-click or DevTools detection. The **Unlock DevTools** toggle (on by default) neutralises these tricks so you can inspect the page normally. It only runs in your own browser and changes nothing on the server.
+
+## <img src="docs/emotes/warning.png" height="28" align="top" alt=""> Responsible use
+
+The **exposed-files test** in the Security tab is active: it sends about 50 GET requests to the audited server (`.git`, `.env`, backups, admin panels). Run it only on your own sites or with the owner's permission. All other checks are passive and only analyse what the page has already loaded.
+
+Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+
+## <img src="docs/emotes/folder.png" height="28" align="top" alt=""> Project structure
 
 ```
-manifest.json     konfiguracja rozszerzenia (MV3)
-devtools.*        rejestracja zakładki w F12
-panel.html/css    interfejs panelu
-panel.js          skany, raporty, fokus, FPS, sieć
-devices.js        emulacja urządzeń, sieci i CPU
-links.js          sprawdzanie linków
-design.js         kolory, fonty, pipeta
-social.js         podgląd udostępniania
-background.js     service worker: cookies, debugger (CDP), linki, sprzątanie
-unlock.js         odblokowanie DevTools
-icons/            logo AstroDevs
-docs/             baner i zrzuty ekranu
+manifest.json     extension config (MV3)
+devtools.*        registers the F12 tab
+panel.html/css    panel UI
+panel.js          scans, reports, focus, FPS, network
+devices.js        device, network and CPU emulation
+links.js          link checker
+design.js         colors, fonts, eyedropper
+social.js         sharing previews
+background.js     service worker: cookies, debugger (CDP), links, cleanup
+unlock.js         DevTools unlock
+icons/            AstroDevs logo
+docs/             banner, emotes and screenshots
 ```
 
-Bez bundlera i bez zależności: edytujesz pliki, klikasz ↻ w `brave://extensions` i gotowe.
+No bundler and no dependencies: edit the files, click ↻ in `brave://extensions` and you're done.
 
-## Licencja
+## <img src="docs/emotes/gavel.png" height="28" align="top" alt=""> License
 
-Kod na licencji [MIT](LICENSE). Nazwa **AstroDevs**, znak „AD”, logo i banery **nie** są objęte licencją. W forkach trzeba je usunąć lub zastąpić.
+Code is [MIT](LICENSE) licensed. The **AstroDevs** name, the "AD" mark, logos, banners and pixel emotes are **not** covered and must be removed or replaced in forks.
 
 ---
 
 <p align="center">
-  <img src="icons/mark.png" alt="" height="28"><br>
-  <sub>Zrobione przez <a href="https://astrodevs.eu">AstroDevs Studio</a></sub>
+  <img src="docs/emotes/astronaut.png" height="48" alt=""><br>
+  <sub>Made by <a href="https://astrodevs.eu">AstroDevs Studio</a> · Europe <img src="docs/emotes/planet.png" height="14" alt=""></sub>
 </p>
