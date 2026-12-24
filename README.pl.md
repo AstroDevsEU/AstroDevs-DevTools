@@ -70,6 +70,16 @@ Firefox nie implementuje Chrome `debugger` API. Skanowanie stron, audyty, linki,
 
 Dodatek załadowany w ten sposób jest tymczasowy i trzeba go dodać ponownie po ponownym uruchomieniu Firefoksa.
 
+#### Publikacja na addons.mozilla.org
+
+W folderze projektu uruchom PowerShell i zbuduj paczkę:
+
+```powershell
+.\build-firefox.ps1
+```
+
+Skrypt utworzy plik `dist/AstroDevs-DevTools-Firefox-1.2.0.zip`. Zaloguj się do [AMO Developer Hub](https://addons.mozilla.org/developers/), wybierz **Submit a New Add-on** → **On this site** i prześlij ZIP. Uzupełnij dane dodatku i wyślij zgłoszenie do przeglądu. Funkcje emulacji oparte na Chrome `debugger` API nie działają w Firefoxie — opisz to w polu **Notes for Reviewers**. Pakiet sprawdzono przez `web-ext lint`; pozostały ostrzeżenia o nieobsługiwanym API `debugger` i dynamicznym przypisaniu do `innerHTML`.
+
 ## <img src="docs/emotes/camera.png" height="28" align="top" alt=""> Zrzuty ekranu
 
 <table>

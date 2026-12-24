@@ -70,6 +70,16 @@ Firefox does not implement Chrome's `debugger` API. Page scans, audits, link che
 
 This temporary add-on must be loaded again after restarting Firefox.
 
+#### Publish on addons.mozilla.org
+
+Build the upload package from the project folder in PowerShell:
+
+```powershell
+.\build-firefox.ps1
+```
+
+The script creates `dist/AstroDevs-DevTools-Firefox-1.2.0.zip`. Sign in to the [AMO Developer Hub](https://addons.mozilla.org/developers/), choose **Submit a New Add-on** → **On this site**, and upload that ZIP. Complete the listing details and submit it for review. Firefox emulation features that rely on Chrome's `debugger` API are unavailable; mention this in **Notes for Reviewers**. The build is checked with `web-ext lint`; its current warnings cover unsupported debugger APIs and a dynamic `innerHTML` assignment.
+
 ## <img src="docs/emotes/camera.png" height="28" align="top" alt=""> Screenshots
 
 <table>
