@@ -8,12 +8,12 @@
 
 <p align="center">
   <b>Własna zakładka w F12 do audytu stron: wydajność, dostępność, bezpieczeństwo, SEO i raporty dla klienta.</b><br>
-  Rozszerzenie do Brave, Chrome i Edge · Manifest V3 · bez serwera, bez zbierania danych
+  Rozszerzenie do Firefox, Brave, Chrome i Edge · Manifest V3 · bez serwera, bez zbierania danych
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Manifest-V3-ffffff?style=flat-square&labelColor=111111" alt="Manifest V3">
-  <img src="https://img.shields.io/badge/Brave%20·%20Chrome%20·%20Edge-działa-ffffff?style=flat-square&labelColor=111111" alt="Przeglądarki">
+  <img src="https://img.shields.io/badge/Firefox%20·%20Brave%20·%20Chrome%20·%20Edge-działa-ffffff?style=flat-square&labelColor=111111" alt="Przeglądarki">
   <img src="https://img.shields.io/badge/licencja-MIT-ffffff?style=flat-square&labelColor=111111" alt="MIT">
   <img src="https://img.shields.io/badge/zależności-0-ffffff?style=flat-square&labelColor=111111" alt="Zero zależności">
 </p>
@@ -59,6 +59,26 @@ git clone https://github.com/AstroDevsEU/AstroDevs-DevTools.git
 </table>
 
 Aktualizacja: `git pull`, potem ↻ przy rozszerzeniu i ponowne otwarcie F12.
+
+### Firefox
+
+Firefox nie implementuje Chrome `debugger` API. Skanowanie stron, audyty, linki, raporty i odblokowanie DevTools działają; emulacja urządzeń/sieci/CPU, zrzuty ekranu oraz pomiar pokrycia CSS/JS wymagają Chrome, Brave lub Edge.
+
+1. W PowerShell uruchom `.\build-firefox.ps1` w folderze projektu.
+2. Otwórz `about:debugging#/runtime/this-firefox` i kliknij **Load Temporary Add-on…**.
+3. Wskaż `dist/firefox/manifest.json`, a potem otwórz DevTools klawiszem F12.
+
+Dodatek załadowany w ten sposób jest tymczasowy i trzeba go dodać ponownie po ponownym uruchomieniu Firefoksa.
+
+#### Publikacja na addons.mozilla.org
+
+W folderze projektu uruchom PowerShell i zbuduj paczkę:
+
+```powershell
+.\build-firefox.ps1
+```
+
+Skrypt utworzy plik `dist/AstroDevs-DevTools-Firefox-1.2.0.zip`. Zaloguj się do [AMO Developer Hub](https://addons.mozilla.org/developers/), wybierz **Submit a New Add-on** → **On this site** i prześlij ZIP. Uzupełnij dane dodatku i wyślij zgłoszenie do przeglądu. Funkcje emulacji oparte na Chrome `debugger` API nie działają w Firefoxie — opisz to w polu **Notes for Reviewers**. Pakiet sprawdzono przez `web-ext lint`; pozostały ostrzeżenia o nieobsługiwanym API `debugger` i dynamicznym przypisaniu do `innerHTML`.
 
 ## <img src="docs/emotes/camera.png" height="28" align="top" alt=""> Zrzuty ekranu
 

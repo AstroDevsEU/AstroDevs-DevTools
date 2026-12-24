@@ -40,6 +40,7 @@ const NETS = [
 ];
 const CPUS = [["Bez limitu", 1], ["4× wolniej", 4], ["6× wolniej", 6], ["20× wolniej", 20]];
 const emuSel = { dev: 0, net: 0, cpu: 0 };
+let emuSupported = true;
 
 function renderChips(boxId, list, key, sub) {
   const box = $(boxId); box.innerHTML = "";
@@ -66,14 +67,17 @@ function fillDevice() {
 async function refreshEmuState() {
   try {
     const r = await bg({ type: "emu-state", tabId: TAB_ID });
-    $("#emuState").textContent = r.active ? "● Emulacja aktywna" : "Emulacja wyłączona";
+    emuSupported = r.supported !== false;
+    $("#emuState").textContent = !emuSupported ? "Firefox: emulacja CDP niedostępna" : r.active ? "● Emulacja aktywna" : "Emulacja wyłączona";
     $("#emuState").style.color = r.active ? "var(--warn)" : "";
+    ["#emuApply", "#emuReset", "#shotView", "#shotFull"].forEach(id => { $(id).disabled = !emuSupported; });
   } catch { }
 }
 
 $("#devRotate").onclick = () => { const w = $("#devW").value; $("#devW").value = $("#devH").value; $("#devH").value = w; };
 
 $("#emuApply").onclick = async () => {
+  if (!emuSupported) return;
   const preset = DEVICES[emuSel.dev];
   const w = +$("#devW").value, h = +$("#devH").value;
   const touch = $("#devTouch").checked;
@@ -88,6 +92,7 @@ $("#emuApply").onclick = async () => {
 };
 
 $("#emuReset").onclick = async () => {
+  if (!emuSupported) return;
   emuSel.dev = emuSel.net = emuSel.cpu = 0;
   renderAllChips(); fillDevice();
   try {
@@ -99,6 +104,7 @@ $("#emuReset").onclick = async () => {
 };
 
 async function takeShot(full) {
+  if (!emuSupported) return;
   try {
     toast("Robię zrzut…");
     const r = await bg({ type: "screenshot", tabId: TAB_ID, full });
