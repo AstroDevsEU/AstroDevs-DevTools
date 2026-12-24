@@ -46,7 +46,7 @@ Every finding is clickable: it gets highlighted on the page and opened in the El
 The extension is not in the Chrome Web Store yet, so you install it from source:
 
 ```bash
-git clone https://github.com/AstroDevs/AstroDevs-DevTools.git
+git clone https://github.com/AstroDevsEU/AstroDevs-DevTools.git
 ```
 
 <table>
