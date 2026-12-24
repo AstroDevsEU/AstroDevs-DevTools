@@ -24,13 +24,20 @@ const send = (tabId, method, params) => chrome.debugger.sendCommand({ tabId }, m
 async function attach(tabId) {
   if (!HAS_DEBUGGER) throw new Error("Firefox nie udostępnia API chrome.debugger. Emulacja CDP, zrzuty ekranu i pomiar pokrycia CSS/JS są dostępne w Chrome/Brave/Edge.");
   if (S[tabId]) return S[tabId];
-  await chrome.debugger.attach({ tabId }, "1.3");
-  S[tabId] = { emu: false, cov: false, sheets: {}, scripts: {} };
+  pending[tabId] = pending[tabId] || chrome.debugger.attach({ tabId }, "1.3")
+    .then(() => { S[tabId] = { emu: false, busy: 0 }; })
+    .finally(() => { delete pending[tabId]; });
+  await pending[tabId];
   return S[tabId];
 }
-async function maybeDetach(tabId) {
+async function release(tabId) {
   const s = S[tabId];
-  if (s && !s.emu && !s.cov) { delete S[tabId]; try { await chrome.debugger.detach({ tabId }); } catch { } }
+  if (s && !s.emu && s.busy <= 0) { delete S[tabId]; try { await chrome.debugger.detach({ tabId }); } catch { } }
+}
+async function hold(tabId, fn) {
+  const s = await attach(tabId);
+  s.busy++;
+  try { return await fn(s); } finally { s.busy--; await release(tabId); }
 }
 if (HAS_DEBUGGER) {
   chrome.debugger.onDetach.addListener(src => { delete S[src.tabId]; });
@@ -41,8 +48,7 @@ if (HAS_DEBUGGER) {
   });
 }
 
-async function emulate({ tabId, device, net, cpu }) {
-  const s = await attach(tabId);
+const emulate = ({ tabId, device, net, cpu }) => hold(tabId, async s => {
   if (device) {
     await send(tabId, "Emulation.setDeviceMetricsOverride", { width: device.w, height: device.h, deviceScaleFactor: device.dpr, mobile: !!device.mobile, screenOrientation: { type: device.w > device.h ? "landscapePrimary" : "portraitPrimary", angle: device.w > device.h ? 90 : 0 } });
     await send(tabId, "Emulation.setTouchEmulationEnabled", { enabled: !!device.touch, maxTouchPoints: device.touch ? 5 : 1 });
@@ -60,72 +66,26 @@ async function emulate({ tabId, device, net, cpu }) {
     : { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await send(tabId, "Emulation.setCPUThrottlingRate", { rate: cpu || 1 });
   s.emu = !!(device || net || (cpu && cpu > 1));
-  if (!s.emu) await maybeDetach(tabId);
   return { active: s.emu };
-}
+});
 
-async function coverageStart({ tabId, reload }) {
-  const s = await attach(tabId);
-  s.sheets = {}; s.scripts = {};
-  await send(tabId, "DOM.enable");
-  await send(tabId, "CSS.enable");
-  await send(tabId, "Debugger.enable");
-  await send(tabId, "Debugger.setSkipAllPauses", { skip: true });
-  await send(tabId, "Profiler.enable");
-  await send(tabId, "Profiler.startPreciseCoverage", { callCount: false, detailed: true });
-  await send(tabId, "CSS.startRuleUsageTracking");
-  s.cov = true;
-  if (reload) await send(tabId, "Page.reload", { ignoreCache: true });
+async function focusEmu({ tabId, on }) {
+  if (on) {
+    const s = await attach(tabId);
+    s.busy++;
+    try { await send(tabId, "Emulation.setFocusEmulationEnabled", { enabled: true }); }
+    catch (e) { s.busy--; await release(tabId); throw e; }
+  } else if (S[tabId]) {
+    const s = S[tabId];
+    try { await send(tabId, "Emulation.setFocusEmulationEnabled", { enabled: false }); }
+    finally { s.busy--; await release(tabId); }
+  }
   return { ok: true };
 }
-async function coverageStop({ tabId }) {
-  const s = S[tabId];
-  if (!s || !s.cov) throw new Error("Pomiar nie jest uruchomiony");
-  const css = await send(tabId, "CSS.stopRuleUsageTracking");
-  const js = await send(tabId, "Profiler.takePreciseCoverage");
-  await send(tabId, "Profiler.stopPreciseCoverage");
-  const files = {};
-  const addFile = (url, type, total, used) => {
-    const k = type + "|" + url; const f = files[k] = files[k] || { url, type, total: 0, used: 0 };
-    f.total += total; f.used += used;
-  };
-  for (const sc of js.result || []) {
-    const meta = s.scripts[sc.scriptId]; if (!meta || !meta.length) continue;
-    if (/^(chrome-extension|extensions::|devtools):/.test(meta.url)) continue;
-    const len = meta.length, used = new Uint8Array(len);
-    for (const fn of sc.functions) for (const r of fn.ranges) used.fill(r.count > 0 ? 1 : 0, r.startOffset, Math.min(r.endOffset, len));
-    let u = 0; for (let i = 0; i < len; i++) u += used[i];
-    addFile(meta.url, "JS", len, u);
-  }
-  const usedBy = {};
-  for (const r of css.ruleUsage || []) if (r.used) usedBy[r.styleSheetId] = (usedBy[r.styleSheetId] || 0) + (r.endOffset - r.startOffset);
-  const unusedRules = {};
-  for (const r of css.ruleUsage || []) if (!r.used) (unusedRules[r.styleSheetId] = unusedRules[r.styleSheetId] || []).push(r);
-  const samples = {};
-  for (const [id, meta] of Object.entries(s.sheets)) {
-    if (!meta.length) continue;
-    addFile(meta.url, "CSS", meta.length, Math.min(meta.length, usedBy[id] || 0));
-    if (unusedRules[id] && Object.keys(samples).length < 15) {
-      try {
-        const { text } = await send(tabId, "CSS.getStyleSheetText", { styleSheetId: id });
-        samples[meta.url] = (samples[meta.url] || []).concat(unusedRules[id].slice(0, 40).map(r => text.slice(r.startOffset, r.endOffset).split("{")[0].trim().slice(0, 120)).filter(Boolean));
-      } catch { }
-    }
-  }
-  for (const m of ["Profiler.disable", "Debugger.disable", "CSS.disable"]) { try { await send(tabId, m); } catch { } }
-  s.cov = false;
-  await maybeDetach(tabId);
-  return { files: Object.values(files), samples };
-}
-async function screenshot({ tabId, full }) {
-  await attach(tabId);
-  const s = S[tabId]; const wasCov = s.cov, wasEmu = s.emu;
-  s.cov = true;
-  try {
-    const r = await send(tabId, "Page.captureScreenshot", { format: "png", captureBeyondViewport: !!full, fromSurface: true });
-    return { data: r.data };
-  } finally { s.cov = wasCov; s.emu = wasEmu; await maybeDetach(tabId); }
-}
+const screenshot = ({ tabId, full }) => hold(tabId, async () => {
+  const r = await send(tabId, "Page.captureScreenshot", { format: "png", captureBeyondViewport: !!full, fromSurface: true });
+  return { data: r.data };
+});
 
 async function checkUrl(u) {
   const t0 = Date.now(); const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 12000);
@@ -145,9 +105,6 @@ async function checkLinks(urls) {
 
 const handlers = {
   "cookies": m => chrome.cookies.getAll({ url: m.url }).then(c => ({ cookies: c })),
-  "cookies-set": m => chrome.cookies.set(m.details).then(c => ({ cookie: c })),
-  "cookies-remove": m => chrome.cookies.remove({ url: m.url, name: m.name, storeId: m.storeId }).then(() => ({ ok: true })),
-  "cookies-clear": async m => { const c = await chrome.cookies.getAll({ url: m.url }); for (const x of c) await chrome.cookies.remove({ url: (x.secure ? "https://" : "http://") + x.domain.replace(/^\./, "") + x.path, name: x.name, storeId: x.storeId }); return { removed: c.length }; },
   "unlock-get": () => chrome.storage.local.get("unlock").then(s => ({ on: s.unlock !== false })),
   "unlock-set": m => setUnlock(!!m.on).then(on => ({ on })),
   "emulate": m => emulate(m),
@@ -165,16 +122,15 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
 });
 
 function cleanupPage() {
-  for (const id of ["__adt_taborder", "__adt_grid"]) { const e = document.getElementById(id); if (e) e.remove(); }
-  try { if (window.__adtMeasure) window.__adtMeasure.off(); } catch { }
+  const e = document.getElementById("__adt_taborder"); if (e) e.remove();
   try { if (window.__adtFps) window.__adtFps.run = false; } catch { }
-  try { if (window.__adtFocusTrack) window.__adtFocusTrack.off(); } catch { }
   delete window.__adtR;
 }
 chrome.runtime.onConnect.addListener(port => {
   const m = /^adt-panel-(\d+)$/.exec(port.name);
   if (!m) return;
   const tabId = +m[1];
+  port.onMessage.addListener(() => { });
   port.onDisconnect.addListener(async () => {
     try { await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, world: "MAIN", func: cleanupPage }); } catch { }
     if (S[tabId]) { S[tabId].emu = S[tabId].cov = false; if (HAS_DEBUGGER) await maybeDetach(tabId); }

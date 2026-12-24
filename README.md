@@ -113,7 +113,7 @@ The extension asks for broad permissions, so here is exactly why each one is nee
 |---|---|
 | `<all_urls>` | analyse any page, check links without CORS restrictions |
 | `cookies` | check Secure / HttpOnly / SameSite flags, including cookies hidden from JavaScript |
-| `debugger` | device, network and CPU emulation, screenshots (Brave shows a yellow bar while active) |
+| `debugger` | device, network and CPU emulation, screenshots, page focus during the focus test (Brave shows a yellow bar while active) |
 | `scripting` | DevTools unlock on sites that block it, cleaning up overlays after F12 is closed |
 | `storage` | remember settings |
 
@@ -121,7 +121,7 @@ The extension asks for broad permissions, so here is exactly why each one is nee
 
 ## <img src="docs/emotes/unlock.png" height="28" align="top" alt=""> DevTools unlock
 
-Some sites block F12 with `debugger` loops, captured shortcuts, disabled right-click or DevTools detection. The **Unlock DevTools** toggle (on by default) neutralises these tricks so you can inspect the page normally. It only runs in your own browser and changes nothing on the server.
+Some sites block F12 with `debugger` loops, captured shortcuts, disabled right-click or DevTools detection. The **Unlock DevTools** toggle (on by default) neutralises these tricks so you can inspect the page normally. **Shift + right-click** always opens the browser menu, even if the site has its own. It only runs in your own browser and changes nothing on the server.
 
 ## <img src="docs/emotes/warning.png" height="28" align="top" alt=""> Responsible use
 

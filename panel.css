@@ -127,15 +127,6 @@ table.data input.v { width: 100%; font: inherit; padding: 2px 6px; }
 table.data button { padding: 1px 7px; font-size: 11px; }
 .pair { display: inline-block; padding: 2px 8px; border-radius: 4px; margin-right: 6px; font-family: Inter, sans-serif; }
 
-.barwrap { background: var(--bg3); border-radius: 4px; height: 8px; width: 160px; overflow: hidden; display: inline-block; vertical-align: middle; }
-.barwrap i { display: block; height: 100%; background: var(--bad); }
-
-.jwt { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 8px; font: 11px var(--mono); }
-.jwt pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-all; color: var(--dim); }
-.jwt .h { color: var(--fg); font-weight: 600; }
-.tagx { display: inline-block; border-radius: 9999px; padding: 0 8px; font-size: 10px; margin-left: 6px; border: 1px solid var(--line-strong); }
-.tagx.bad { color: var(--bad); border-color: var(--bad); } .tagx.ok { color: var(--ok); border-color: var(--ok); } .tagx.warn { color: var(--warn); border-color: var(--warn); }
-
 .social-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; margin-top: 12px; }
 .sp h3 { margin-bottom: 6px; }
 .sp-google { background: #fff; color: #202124; border-radius: 8px; padding: 14px; font-family: Arial, sans-serif; }
@@ -153,7 +144,7 @@ table.data button { padding: 1px 7px; font-size: 11px; }
 .sp-x .cap { position: absolute; left: 12px; bottom: 12px; background: rgba(0,0,0,.77); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
 .sp-x.small { display: flex; } .sp-x.small .img { width: 130px; aspect-ratio: 1; flex: none; border-right: 1px solid #2f3336; }
 .sp-x.small .b { padding: 12px; font-size: 14px; } .sp-x.small .b .dom { color: #71767b; } .sp-x.small .b .d { color: #71767b; }
-.sp-x .after { color: #71767b; font-size: 13px; padding: 4px 2px 0; font-family: system-ui, sans-serif; }
+.sp .after { color: #71767b; font-size: 13px; padding: 4px 2px 0; font-family: system-ui, sans-serif; }
 .sp-li { background: #fff; color: rgba(0,0,0,.9); border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
 .sp-li .b { padding: 8px 12px; } .sp-li .ti { font-size: 14px; font-weight: 600; } .sp-li .dom { font-size: 12px; color: rgba(0,0,0,.6); }
 .sp-dc { background: #2b2d31; color: #dbdee1; border-left: 4px solid #1e1f22; border-radius: 4px; padding: 10px 14px 14px 12px; font-family: "gg sans", "Noto Sans", sans-serif; max-width: 432px; }

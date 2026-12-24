@@ -3,7 +3,7 @@
 function pageCollectLinks(o) {
   const map = new Map();
   const add = (raw, e, kind) => {
-    let u; try { u = new URL(raw, location.href); } catch { return; }
+    let u; try { u = new URL(raw, document.baseURI); } catch { return; }
     if (u.protocol !== "http:" && u.protocol !== "https:") return;
     u.hash = "";
     const ext = u.origin !== location.origin;
@@ -47,7 +47,7 @@ $("#linksScan").onclick = async () => {
     const L = d.links.filter(l => res[l.url]);
     const st = l => res[l.url].status;
     const item = (l, info) => ({ sel: l.sel, text: (l.kind !== "link" ? "[" + l.kind + "] " : "") + l.url + "  —  " + info + "  ·  „" + l.texts.join("”, „") + "”" + (l.n > 1 ? "  ×" + l.n : "") });
-    const botBlock = l => l.ext && [401, 403, 429, 999].includes(st(l));
+    const botBlock = l => [401, 403, 429, 999].includes(st(l));
     const broken = L.filter(l => st(l) >= 400 && !botBlock(l));
     const failed = L.filter(l => st(l) === 0);
     const blocked = L.filter(botBlock);
@@ -63,7 +63,7 @@ $("#linksScan").onclick = async () => {
       C(redirects.length ? "warn" : "ok", "Przekierowania", redirects.length, redirects.map(l => item(l, "→ " + res[l.url].final)), "Lepiej linkować od razu do adresu docelowego, bo każde przekierowanie to dodatkowe opóźnienie i słabsze SEO."),
       C(insecure.length ? "warn" : "ok", "Linki http:// na stronie https", insecure.length, insecure.map(l => item(l, "niezabezpieczony"))),
       C(slow.length ? "warn" : "ok", "Wolne odpowiedzi (> 3 s)", slow.length, slow.map(l => item(l, res[l.url].ms + " ms"))),
-      C(blocked.length ? "info" : "ok", "Zewnętrzne blokujące automaty (401/403/429/999)", blocked.length, blocked.map(l => item(l, "HTTP " + st(l))), "Np. LinkedIn czy Instagram odrzucają zapytania bez przeglądarki. Zwykle działają, sprawdź je ręcznie."),
+      C(blocked.length ? "info" : "ok", "Wymagają logowania lub blokują automaty (401/403/429/999)", blocked.length, blocked.map(l => item(l, "HTTP " + st(l))), "Linki są sprawdzane bez cookies, więc podstrony za logowaniem trafiają tutaj. Np. LinkedIn czy Instagram odrzucają zapytania bez przeglądarki. Zwykle działają, sprawdź je ręcznie."),
       C("info", "Działające (200, bez przekierowania)", ok.length, ok.map(l => item(l, res[l.url].ms + " ms"))),
       C(d.jsLinks ? "warn" : "ok", "Linki javascript:", d.jsLinks, []),
       C(d.empty ? "info" : "ok", "Puste linki / #", d.empty, []),

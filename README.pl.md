@@ -46,7 +46,7 @@ Każdy znaleziony element można kliknąć, a wtedy podświetla się na stronie 
 Rozszerzenia nie ma jeszcze w Chrome Web Store, więc instalujesz je z folderu:
 
 ```bash
-git clone https://github.com/AstroDevs/AstroDevs-DevTools.git
+git clone https://github.com/AstroDevsEU/AstroDevs-DevTools.git
 ```
 
 <table>
@@ -111,7 +111,7 @@ Rozszerzenie prosi o szerokie uprawnienia, więc wyjaśniamy, po co jest każde 
 |---|---|
 | `<all_urls>` | analiza dowolnej strony, sprawdzanie linków bez blokady CORS |
 | `cookies` | test flag Secure / HttpOnly / SameSite, także dla cookies niewidocznych z JS |
-| `debugger` | emulacja urządzeń, sieci i CPU oraz zrzuty ekranu (Brave pokazuje wtedy żółty pasek) |
+| `debugger` | emulacja urządzeń, sieci i CPU, zrzuty ekranu oraz fokus strony podczas testu fokusu (Brave pokazuje wtedy żółty pasek) |
 | `scripting` | odblokowanie DevTools na stronach, które je blokują, i sprzątanie nakładek po zamknięciu F12 |
 | `storage` | zapamiętanie ustawień |
 
@@ -119,7 +119,7 @@ Rozszerzenie prosi o szerokie uprawnienia, więc wyjaśniamy, po co jest każde 
 
 ## <img src="docs/emotes/unlock.png" height="28" align="top" alt=""> Odblokowanie DevTools
 
-Niektóre strony blokują F12 pętlami `debugger`, przechwytywaniem skrótów, blokadą prawego przycisku albo wykrywaniem otwartych DevTools. Przycisk **Odblokuj DevTools** (domyślnie włączony) neutralizuje te sztuczki, żeby dało się normalnie analizować stronę. Działa tylko w Twojej przeglądarce i niczego nie zmienia po stronie serwera.
+Niektóre strony blokują F12 pętlami `debugger`, przechwytywaniem skrótów, blokadą prawego przycisku albo wykrywaniem otwartych DevTools. Przycisk **Odblokuj DevTools** (domyślnie włączony) neutralizuje te sztuczki, żeby dało się normalnie analizować stronę. **Shift + prawy klik** zawsze otwiera menu przeglądarki, nawet gdy strona ma własne. Działa tylko w Twojej przeglądarce i niczego nie zmienia po stronie serwera.
 
 ## <img src="docs/emotes/warning.png" height="28" align="top" alt=""> Odpowiedzialne użycie
 
