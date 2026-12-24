@@ -13,13 +13,10 @@ function mk(tag, attrs, ...kids) {
 
 function pageDesign() {
   const hex = c => {
-    const m = String(c).match(/[\d.]+/g); if (!m || m.length < 3) return null;
-    const [r, g, b, a = 1] = m.map(Number); if (a < 0.05) return null;
-    return "#" + [r, g, b].map(x => Math.round(x).toString(16).padStart(2, "0")).join("") + (a < 0.99 ? Math.round(a * 255).toString(16).padStart(2, "0") : "");
+    const p = rgba(c); if (!p || p[3] < 0.05) return null;
+    return "#" + p.slice(0, 3).map(x => Math.round(x).toString(16).padStart(2, "0")).join("") + (p[3] < 0.99 ? Math.round(p[3] * 255).toString(16).padStart(2, "0") : "");
   };
-  const nums = s => (String(s).match(/[\d.]+/g) || [0, 0, 0]).map(Number);
-  const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
-  const bgOf = e => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; const p = nums(c); if ((p.length > 3 ? p[3] : 1) > 0.9) return c; } return "rgb(255, 255, 255)"; };
+  const bgOf = e => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor, p = rgba(c); if (p && p[3] > 0.9) return c; } return "rgb(255, 255, 255)"; };
 
   const colors = {}, families = {}, styles = {}, pairs = {};
   const addColor = (c, role, e) => {
@@ -34,15 +31,16 @@ function pageDesign() {
     if (parseFloat(c.borderTopWidth) > 0 && c.borderTopStyle !== "none") addColor(c.borderTopColor, "ramka", e);
     if (e instanceof SVGElement) { if (c.fill !== "none") addColor(c.fill, "svg", e); if (c.stroke !== "none") addColor(c.stroke, "svg", e); }
     if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
-    addColor(c.color, "tekst", e);
+    const textColor = e instanceof SVGElement ? c.fill : c.color;
+    addColor(textColor, "tekst", e);
     const fam = c.fontFamily.split(",")[0].replace(/["']/g, "").trim();
     const F = families[fam] = families[fam] || { n: 0, stack: c.fontFamily, sel: sel(e) }; F.n++;
     const key = [c.fontSize, c.fontWeight, c.lineHeight, fam].join("|");
-    const S = styles[key] = styles[key] || { n: 0, size: c.fontSize, weight: c.fontWeight, lh: c.lineHeight, ls: c.letterSpacing, fam, tag: e.tagName.toLowerCase(), sample: e.innerText.trim().slice(0, 40), sel: sel(e) }; S.n++;
-    const fg = hex(c.color), bgc = bgOf(e), bgh = hex(bgc);
+    const S = styles[key] = styles[key] || { n: 0, size: c.fontSize, weight: c.fontWeight, lh: c.lineHeight, ls: c.letterSpacing, fam, tag: e.tagName.toLowerCase(), sample: (e.innerText || e.textContent || "").trim().slice(0, 40), sel: sel(e) }; S.n++;
+    const fg = hex(textColor), bgc = bgOf(e), bgh = hex(bgc);
     if (fg && bgh) {
       const pk = fg + bgh;
-      if (!pairs[pk]) { const a = lum(nums(c.color)), b = lum(nums(bgc)); pairs[pk] = { fg, bg: bgh, n: 0, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), sel: sel(e) }; }
+      if (!pairs[pk]) pairs[pk] = { fg, bg: bgh, n: 0, ratio: ratio(rgba(textColor), rgba(bgc)), sel: sel(e) };
       pairs[pk].n++;
     }
   }

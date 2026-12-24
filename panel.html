@@ -23,7 +23,7 @@
     <button data-tab="report"><img class="em" src="icons/emotes/receipt.png" alt="">Raport</button>
   </nav>
   <div class="actions">
-    <button id="unlock" title="Neutralizuje blokady DevTools na stronach (debugger, F12, prawy klik, wykrywanie). Działa po przeładowaniu strony.">Odblokuj DevTools: …</button>
+    <button id="unlock" title="Neutralizuje blokady DevTools na stronach (debugger, F12, prawy klik, wykrywanie). Shift + prawy klik zawsze otwiera menu przeglądarki. Działa po przeładowaniu strony.">Odblokuj DevTools: …</button>
     <button id="scanAll" class="primary">Skanuj wszystko</button>
     <button id="reload" title="Przeładuj stronę z pominięciem cache">Przeładuj bez cache</button>
   </div>
@@ -72,16 +72,16 @@
       <button id="focusTrack">Śledź fokus</button>
     </div>
     <div id="focusNow" class="focus-now hidden"></div>
-    <p class="hint">Test fokusu na chwilę ustawia fokus na każdym przycisku i linku i porównuje style. Jeśli strona otwiera coś na fokus, może to mignąć.</p>
+    <p class="hint">Test fokusu na chwilę ustawia fokus na każdym przycisku i linku i porównuje style. Jeśli strona otwiera coś na fokus, może to mignąć. Gdy strona nie ma fokusu, test na chwilę włącza chrome.debugger, więc może pojawić się żółty pasek.</p>
     <div id="a11yResults" class="results"></div>
   </section>
 
   <section id="sec" class="tab">
     <div class="bar">
       <button data-scan="sec" class="primary">Analizuj bezpieczeństwo</button>
-      <button id="secProbe" title="Wysyła ok. 60 żądań GET do tego samego serwera (.git, .env, backupy, phpinfo, panele…)">Test wrażliwych plików (aktywny)</button>
+      <button id="secProbe" title="Wysyła ok. 50–60 żądań GET do tego samego serwera (.git, .env, backupy, phpinfo, panele…)">Test wrażliwych plików (aktywny)</button>
     </div>
-    <p class="hint">Analiza jest pasywna: nagłówki, cookies, biblioteki z CVE, sekrety i DOM XSS w kodzie JS, CSRF, open redirect, wycieki. Test aktywny odpytuje serwer o ~50 znanych wrażliwych ścieżek. Używaj go na swoich stronach i u klientów, którzy się na to zgodzili.</p>
+    <p class="hint">Analiza jest pasywna: nagłówki, cookies, biblioteki z CVE, sekrety i DOM XSS w kodzie JS, CSRF, open redirect, wycieki. Test aktywny odpytuje serwer o 46 znanych wrażliwych ścieżek. Używaj go na swoich stronach i u klientów, którzy się na to zgodzili.</p>
     <div id="secResults" class="results"></div>
   </section>
 

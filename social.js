@@ -22,7 +22,7 @@ const loadImg = src => new Promise(res => {
   i.src = src;
 });
 const trim = (s, n) => s && s.length > n ? s.slice(0, n - 1) + "…" : (s || "");
-const bgUrl = u => u ? "background-image:url(\"" + encodeURI(decodeURI(u)) + "\")" : "";
+const bgUrl = u => u ? "background-image:url(\"" + u.replace(/["\\\s]/g, encodeURIComponent) + "\")" : "";
 
 $("#socialScan").onclick = async () => {
   const out = $("#socialOut"), checksBox = $("#socialChecks");
@@ -45,8 +45,8 @@ $("#socialScan").onclick = async () => {
     C(d.ogUrl ? "ok" : "warn", "og:url", d.ogUrl || "brak"),
     C(d.ogImageAlt ? "ok" : "info", "og:image:alt", d.ogImageAlt || "brak"),
     C(d.twCard ? "ok" : "warn", "twitter:card", d.twCard || "brak – X pokaże mały podgląd", "summary_large_image daje duży obrazek."),
-    C(title.length > 60 ? "warn" : title ? "ok" : "bad", "Długość tytułu", title.length + " znaków (Google tnie ok. 60)"),
-    C(!desc ? "bad" : desc.length > 160 ? "warn" : "ok", "Długość opisu", desc.length + " znaków (Google ok. 155–160)"),
+    C(d.title.length > 60 ? "warn" : d.title ? "ok" : "bad", "Długość tytułu", d.title.length + " znaków (Google tnie ok. 60)"),
+    C(!d.desc ? "bad" : d.desc.length > 160 ? "warn" : "ok", "Długość opisu", d.desc.length + " znaków (Google ok. 155–160)"),
     C(d.theme ? "ok" : "info", "theme-color", d.theme || "brak (kolor paska w Discordzie i na telefonie)"),
   ]]]);
 
@@ -69,7 +69,7 @@ $("#socialScan").onclick = async () => {
     card("LinkedIn", mk("div", { class: "sp-li" },
       img ? mk("div", { class: "img", style: bgUrl(img) }) : null,
       mk("div", { class: "b" }, mk("div", { class: "ti clamp2" }, title), mk("div", { class: "dom" }, d.host)))),
-    card("Discord", mk("div", { class: "sp-dc", style: d.theme ? "border-left-color:" + d.theme : "" },
+    card("Discord", mk("div", { class: "sp-dc", style: d.theme && CSS.supports("color", d.theme) ? "border-left-color:" + d.theme : "" },
       mk("div", { class: "site" }, d.ogSite || d.host), mk("div", { class: "ti" }, trim(title, 256)), mk("div", { class: "d clamp2" }, trim(desc, 350)),
       img ? mk("div", { class: "img", style: bgUrl(img) }) : null)),
     card("Odśwież cache w serwisach", mk("div", { class: "card-box" },

@@ -8,7 +8,8 @@ const sel = (el) => {
   if (!(el instanceof Element)) return "";
   const parts = [];
   while (el && el.nodeType === 1 && el !== document.documentElement) {
-    if (el.id && /^[A-Za-z][\w-]*$/.test(el.id) && document.querySelectorAll("#" + el.id).length === 1) { parts.unshift("#" + el.id); break; }
+    const id = el.getAttribute("id");
+    if (id && /^[A-Za-z][\w-]*$/.test(id) && document.querySelectorAll("#" + id).length === 1) { parts.unshift("#" + id); break; }
     let p = el.tagName.toLowerCase();
     const par = el.parentElement;
     if (par) {
@@ -28,7 +29,7 @@ const vis = (el) => {
 };
 const desc = (el) => {
   let s = "<" + el.tagName.toLowerCase();
-  if (el.id) s += " #" + el.id;
+  if (el.getAttribute("id")) s += " #" + el.getAttribute("id");
   if (el.classList && el.classList.length) s += " ." + [...el.classList].slice(0, 3).join(".");
   s += ">";
   const t = (el.innerText || el.value || el.getAttribute("aria-label") || el.getAttribute("alt") || el.getAttribute("src") || "").toString().trim().replace(/\s+/g, " ");
@@ -46,11 +47,36 @@ const accName = (el) => {
   const a = el.getAttribute("aria-label"); if (a && a.trim()) return a.trim();
   if (el.labels && el.labels.length) { const t = [...el.labels].map(l => l.textContent).join(" ").trim(); if (t) return t; }
   if (["submit","button","reset"].includes(el.type) && el.value) return el.value;
-  const t = (el.innerText || "").trim(); if (t) return t;
+  const t = /^(SELECT|TEXTAREA)$/.test(el.tagName) ? "" : (el.innerText || "").trim(); if (t) return t;
   const img = el.querySelector && el.querySelector("img[alt]:not([alt='']), svg title, [aria-label]");
   if (img) return img.getAttribute("alt") || img.getAttribute("aria-label") || img.textContent;
   return (el.getAttribute("title") || "").trim();
 };
+const actionOf = (f) => { const a = f.getAttribute("action"); try { return a ? new URL(a, document.baseURI).href : location.href; } catch { return a; } };
+const methodOf = (f) => (f.getAttribute("method") || "get").toLowerCase();
+const mask = (s) => /["']/.test(s) ? s.replace(/(["'])([^"']{8,})\1/g, (m, q, v) => q + v.slice(0, 4) + "…" + q).slice(0, 120) : s.slice(0, 10) + "…";
+const rgba = (() => {
+  const cache = new Map();
+  return (c) => {
+    c = String(c);
+    if (cache.has(c)) return cache.get(c);
+    let v = null;
+    if (/^rgba?\(/.test(c)) { const n = c.match(/[\d.]+/g).map(Number); v = [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; }
+    else if (c === "transparent") v = [0, 0, 0, 0];
+    else {
+      const p = document.createElement("i");
+      p.style.display = "none"; p.style.color = "color(from " + c + " srgb r g b / alpha)";
+      document.documentElement.appendChild(p);
+      const m = p.style.color && /^color\(srgb (\S+) (\S+) ([^\s)]+)(?: \/ ([^\s)]+))?\)$/.exec(getComputedStyle(p).color);
+      p.remove();
+      if (m) v = [m[1], m[2], m[3]].map(x => Math.min(1, Math.max(0, parseFloat(x) || 0)) * 255).concat(m[4] === undefined ? 1 : parseFloat(m[4]) || 0);
+    }
+    cache.set(c, v);
+    return v;
+  };
+})();
+const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 `;
 
 function evalRaw(code) {
@@ -104,6 +130,10 @@ function highlight(selector) {
 }
 
 const ICON = { ok: "✔", warn: "▲", bad: "✖", info: "i" };
+const cleanGroups = groups => groups.map(([title, checks]) => [String(title), checks.map(c => ({
+  status: Object.hasOwn(ICON, c.status) ? c.status : "info", label: String(c.label), value: String(c.value ?? ""), count: Number(c.count) || 0, desc: String(c.desc ?? ""),
+  items: (c.items || []).map(i => i.sel ? { sel: String(i.sel), text: String(i.text) } : { text: String(i.text) }),
+}))]);
 function renderChecks(container, groups) {
   container.innerHTML = "";
   for (const [title, checks] of groups) {
@@ -264,8 +294,9 @@ function pagePerf() {
   load.push(C("info", "Największe zasoby", "top 15", big.map(r => ({ text: kb(r.transferSize || r.encodedBodySize) + "  " + ms(r.duration) + "  " + r.name }))));
   const slow = res.filter(r => r.duration > 1000);
   load.push(C(slow.length ? "warn" : "ok", "Wolne zasoby (> 1 s)", slow.length, slow.map(r => ({ text: ms(r.duration) + "  " + r.name }))));
-  const host = location.hostname.split(".").slice(-2).join(".");
-  const third = [...new Set(res.map(r => { try { return new URL(r.name).hostname; } catch { return ""; } }).filter(h => h && !h.endsWith(host)))];
+  const hp = location.hostname.split(".");
+  const host = /^[\d.]+$|:/.test(location.hostname) ? location.hostname : hp.slice(hp.length > 2 && hp.at(-1).length === 2 && /^(com|co|net|org|edu|gov|info|biz|ac|or|ne|go|waw)$/.test(hp.at(-2)) ? -3 : -2).join(".");
+  const third = [...new Set(res.map(r => { try { return new URL(r.name).hostname; } catch { return ""; } }).filter(h => h && h !== host && !h.endsWith("." + host)))];
   load.push(C(third.length > 10 ? "warn" : "info", "Domeny zewnętrzne", third.length, third.map(h => ({ text: h }))));
   const nocache = res.filter(r => r.transferSize > 0 && r.encodedBodySize > 0 && r.transferSize >= r.encodedBodySize && /\.(js|css|woff2?|png|jpe?g|webp|avif|svg)(\?|$)/.test(r.name));
   load.push(C(nocache.length > 10 ? "warn" : "info", "Statyczne zasoby pobrane z sieci (nie z cache)", nocache.length, nocache.map(r => ({ text: r.name })), "Przy drugim wejściu powinny iść z cache, więc sprawdź nagłówki Cache-Control."));
@@ -288,7 +319,7 @@ function pagePerf() {
 
 function pageResp() {
   const info = [], layout = [], touch = [];
-  const W = innerWidth;
+  const W = document.documentElement.clientWidth || innerWidth;
   const vp = document.querySelector('meta[name="viewport"]');
   const vc = vp ? vp.content : "";
   info.push(C(vp && /width\s*=\s*device-width/.test(vc) ? "ok" : "bad", "Meta viewport", vc || "brak", null, "Powinno być: width=device-width, initial-scale=1"));
@@ -296,13 +327,14 @@ function pageResp() {
   const noZoom = /user-scalable\s*=\s*(no|0)/.test(vc) || (ms_ && parseFloat(ms_[1]) < 2);
   info.push(C(noZoom ? "bad" : "ok", "Zoom dozwolony", noZoom ? "zablokowany (user-scalable/maximum-scale)" : "tak", null, "Blokowanie zoomu łamie WCAG 1.4.4."));
   const bps = new Set(); let blocked = 0;
-  const scan = (rules) => { for (const r of rules) { if (r.media && r.conditionText !== undefined && r.type === 4) { (r.conditionText.match(/(min|max)-width:\s*[\d.]+(px|em|rem)/g) || []).forEach(m => bps.add(m.replace(/\s+/g, ""))); } if (r.cssRules) scan(r.cssRules); } };
+  const scan = (rules) => { for (const r of rules) { if (r.media && r.conditionText !== undefined && r.type === 4) { (r.conditionText.match(/\([^()]*\bwidth\b[^()]*\)/g) || []).filter(m => /[\d.]+(px|r?em)\b/.test(m) && !/device-width/.test(m)).forEach(m => bps.add(m.replace(/\s+/g, " "))); } if (r.cssRules) scan(r.cssRules); } };
   for (const s of document.styleSheets) { try { scan(s.cssRules); } catch { blocked++; } }
-  const sorted = [...bps].sort((a, b) => { const n = x => parseFloat(x.split(":")[1]) * (/r?em/.test(x) ? 16 : 1); return n(a) - n(b); });
-  info.push(C("info", "Breakpointy w CSS", sorted.length + (blocked ? " (" + blocked + " arkuszy zablokowanych przez CORS)" : ""), sorted.map(b => ({ text: "@media (" + b + ")" + (matchMedia("(" + b + ")").matches ? "   ← aktywny" : "") }))));
+  const sorted = [...bps].sort((a, b) => { const n = x => parseFloat(x.match(/[\d.]+(?=px|r?em)/)[0]) * (/\dr?em/.test(x) ? 16 : 1); return n(a) - n(b); });
+  info.push(C("info", "Breakpointy w CSS", sorted.length + (blocked ? " (" + blocked + " arkuszy zablokowanych przez CORS)" : ""), sorted.map(b => ({ text: "@media " + b + (matchMedia(b).matches ? "   ← aktywny" : "") }))));
   info.push(C("info", "Aktualny viewport", W + " × " + innerHeight + " px, DPR " + devicePixelRatio + ", " + (matchMedia("(orientation: portrait)").matches ? "pionowo" : "poziomo") + ", wskaźnik: " + (matchMedia("(pointer: coarse)").matches ? "dotyk" : "mysz")));
 
-  const hScroll = document.documentElement.scrollWidth > W + 1;
+  const noX = [document.documentElement, document.body].some(e => /hidden|clip/.test(getComputedStyle(e).overflowX));
+  const hScroll = !noX && document.documentElement.scrollWidth > W + 1;
   const all = [...document.body.getElementsByTagName("*")].slice(0, 5000);
   const clipped = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o !== "visible") return true; } return false; };
   const over = all.filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > W + 1 || r.left < -1) && getComputedStyle(e).position !== "fixed" && !clipped(e); });
@@ -338,7 +370,14 @@ function pageResp() {
   }
   touch.push(C(crowded.length ? "warn" : "ok", "Nachodzące na siebie elementy klikalne", crowded.length, crowded));
   const hoverOnly = [];
-  for (const s of document.styleSheets) { try { for (const r of s.cssRules) if (r.selectorText && /:hover/.test(r.selectorText) && /display|visibility|opacity/.test(r.style && r.style.cssText) && !/:focus/.test(r.selectorText)) hoverOnly.push({ text: r.selectorText.slice(0, 160) }); } catch { } }
+  const isHidden = e => { const c = getComputedStyle(e); return c.display === "none" || c.visibility === "hidden" || parseFloat(c.opacity) === 0; };
+  const shows = s => (s.display && s.display !== "none") || s.visibility === "visible" || parseFloat(s.opacity) > 0;
+  const walkHover = rules => { for (const r of rules) {
+    if (!r.selectorText) { if (r.cssRules) walkHover(r.cssRules); continue; }
+    if (!/:hover/.test(r.selectorText) || /:focus/.test(r.selectorText) || !shows(r.style)) continue;
+    try { if ([...document.querySelectorAll(r.selectorText.replace(/:hover/g, ":not(#__adt_x)"))].slice(0, 200).some(isHidden)) hoverOnly.push({ text: r.selectorText.slice(0, 160) }); } catch { }
+  } };
+  for (const s of document.styleSheets) { try { walkHover(s.cssRules); } catch { } }
   touch.push(C(hoverOnly.length ? "warn" : "ok", "Treść pokazywana tylko na :hover", hoverOnly.length, hoverOnly, "Na dotyku i z klawiatury tego nie widać. Dodaj :focus-within lub :focus-visible."));
   return [["Konfiguracja", info], ["Układ", layout], ["Dotyk i klikalność", touch]];
 }
@@ -356,10 +395,8 @@ function pageA11y() {
     for (let p = e.parentElement, i = 0; p && i < 2; p = p.parentElement, i++) a.push(snapOf(p, null, ["outlineStyle", "boxShadow", "backgroundColor", "borderBottomColor"]));
     return a;
   };
-  const fparse = s => (String(s).match(/[\d.]+/g) || [0, 0, 0]).map(Number);
-  const lumF = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
-  const ratioOf = (a, b) => { const x = lumF(fparse(a)), y = lumF(fparse(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const bgBehind = el => { for (let x = el.parentElement; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; const p = fparse(c); if ((p.length > 3 ? p[3] : 1) > 0.9) return c; } return "rgb(255,255,255)"; };
+  const ratioOf = (a, b) => { const x = rgba(a), y = rgba(b); return x && y ? ratio(x, y) : null; };
+  const bgBehind = el => { for (let x = el.parentElement; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; const p = rgba(c); if (p && p[3] > 0.9) return c; } return "rgb(255, 255, 255)"; };
   const fvRules = [];
   const DECL = /outline|box-shadow|border|background|text-decoration|color|transform|filter|opacity/;
   const walkRules = rules => { for (const r of rules) { if (r.cssRules && !r.selectorText) walkRules(r.cssRules); else if (r.selectorText && /:focus(-visible|-within)?/.test(r.selectorText) && r.style && DECL.test(r.style.cssText) && !/outline:\s*(none|0)\s*;?\s*$/.test(r.style.cssText.trim())) fvRules.push(r); } };
@@ -371,7 +408,8 @@ function pageA11y() {
   }));
 
   const prev = document.activeElement, sx = scrollX, sy = scrollY;
-  const noRing = [], weak = [], hidden = [], viaCss = [];
+  const noRing = [], weak = [], hidden = [], viaCss = [], unsure = [];
+  const pageFocused = document.hasFocus();
   const sample = focusables.slice(0, 500);
   const st = document.createElement("style");
   st.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}";
@@ -383,14 +421,15 @@ function pageA11y() {
     const after = snapAll(e);
     const c = getComputedStyle(e);
     const changed = before.some((v, i) => v !== after[i]);
-    const hasOutline = c.outlineStyle !== "none" && parseFloat(c.outlineWidth) > 0 && !/,\s*0\)$/.test(c.outlineColor);
+    const hasOutline = c.outlineStyle !== "none" && parseFloat(c.outlineWidth) > 0 && (rgba(c.outlineColor) || [0, 0, 0, 1])[3] > 0;
     const fvMatched = e.matches(":focus-visible");
     if (!changed && !hasOutline) {
       if (!fvMatched && cssSaysRing(e)) viaCss.push(it(e, "fokus zdefiniowany w CSS (:focus-visible) – przeglądarka nie włączyła go przy teście"));
+      else if (!pageFocused) unsure.push(it(e));
       else noRing.push(it(e, "brak jakiejkolwiek zmiany wyglądu po fokusie"));
     } else if (hasOutline) {
       const w = parseFloat(c.outlineWidth), r = ratioOf(c.outlineColor, parseFloat(c.outlineOffset) > 0 ? bgBehind(e) : c.backgroundColor !== "rgba(0, 0, 0, 0)" ? c.backgroundColor : bgBehind(e));
-      if (r < 3) weak.push(it(e, "kontrast obrysu " + r.toFixed(2) + ":1 (wymagane 3:1)"));
+      if (r !== null && r < 3) weak.push(it(e, "kontrast obrysu " + r.toFixed(2) + ":1 (wymagane 3:1)"));
       else if (w < 2 && c.outlineStyle !== "auto") weak.push(it(e, "obrys tylko " + w + "px (zalecane ≥ 2px)"));
     }
     const rr = e.getBoundingClientRect();
@@ -404,7 +443,7 @@ function pageA11y() {
   st.remove();
   try { prev && prev.focus && prev.focus({ preventScroll: true }); } catch { }
   scrollTo(sx, sy);
-  focus.push(C(noRing.length ? (noRing.length > 3 ? "bad" : "warn") : "ok", "Widoczny wskaźnik fokusu", noRing.length ? noRing.length + " z " + sample.length + " bez widocznego fokusu" : "wszystkie " + sample.length + " OK", noRing, "Sprawdzane: outline, box-shadow, tło, ramki, podkreślenie, ::before/::after i :focus-within rodzica (WCAG 2.4.7)."));
+  focus.push(C(noRing.length ? (noRing.length > 3 ? "bad" : "warn") : unsure.length ? "info" : "ok", "Widoczny wskaźnik fokusu", noRing.length ? noRing.length + " z " + sample.length + " bez widocznego fokusu" : unsure.length ? "nie sprawdzono " + unsure.length + " z " + sample.length + " – kliknij w stronę i przeskanuj ponownie" : "wszystkie " + sample.length + " OK", noRing, "Sprawdzane: outline, box-shadow, tło, ramki, podkreślenie, ::before/::after i :focus-within rodzica (WCAG 2.4.7)."));
   focus.push(C(weak.length ? "warn" : "ok", "Słabo widoczny fokus (kontrast / grubość)", weak.length, weak, "Wskaźnik fokusu powinien mieć kontrast ≥ 3:1 z tłem i grubość ≥ 2px (WCAG 2.4.11 / 2.4.13)."));
   focus.push(C(hidden.length ? "warn" : "ok", "Fokus zasłonięty przez inne elementy", hidden.length, hidden, "Np. sticky header lub baner cookies przykrywa zaznaczony element (WCAG 2.4.11)."));
   if (viaCss.length) focus.push(C("info", "Fokus tylko przez :focus-visible (do sprawdzenia ręcznie)", viaCss.length, viaCss, "CSS definiuje styl fokusu, ale przy programowym teście nie zadziałał. Sprawdź Tabem albo przyciskiem „Śledź fokus”."));
@@ -413,7 +452,7 @@ function pageA11y() {
   focus.push(C(posTab.length ? "warn" : "ok", "tabindex > 0 (psuje kolejność)", posTab.length, posTab.map(e => it(e, "tabindex=" + e.tabIndex))));
   const fakeBtn = [...document.querySelectorAll("div, span, li, img, svg")].slice(0, 6000).filter(e => (e.hasAttribute("onclick") || getComputedStyle(e).cursor === "pointer") && e.tabIndex < 0 && !e.closest("a, button, label, summary, [role=button], [tabindex], input, select") && vis(e) && !(e.parentElement && getComputedStyle(e.parentElement).cursor === "pointer"));
   focus.push(C(fakeBtn.length ? "bad" : "ok", "Klikalne elementy niedostępne z klawiatury", fakeBtn.length, fakeBtn.map(e => it(e, "cursor:pointer/onclick bez tabindex")), "Div lub span udające przycisk. Użyj <button> albo dodaj role=button, tabindex=0 i obsługę Enter/Spacji."));
-  const hiddenFocus = [...document.querySelectorAll('[aria-hidden="true"]')].flatMap(h => [...h.querySelectorAll(q)].filter(e => e.tabIndex >= 0 && !e.disabled));
+  const hiddenFocus = [...document.querySelectorAll('[aria-hidden="true"]')].flatMap(h => [...h.querySelectorAll(q)].filter(e => e.tabIndex >= 0 && !e.disabled && vis(e) && !e.closest("[inert]")));
   focus.push(C(hiddenFocus.length ? "bad" : "ok", "Fokusowalne wewnątrz aria-hidden", hiddenFocus.length, hiddenFocus.map(e => it(e))));
   const first = focusables[0];
   const skip = first && first.tagName === "A" && (first.getAttribute("href") || "").startsWith("#");
@@ -462,39 +501,39 @@ function pageA11y() {
   const tables = [...document.querySelectorAll("table")].filter(t => !t.querySelector("th") && t.rows.length > 1 && t.getAttribute("role") !== "presentation");
   struct.push(C(tables.length ? "warn" : "ok", "Tabele bez nagłówków <th>", tables.length, tables.map(t => it(t))));
 
-  const parse = s => { const m = s.match(/[\d.]+/g); return m ? m.map(Number) : [0, 0, 0, 0]; };
-  const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
-  const bgOf = el => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e); if (c.backgroundImage !== "none") return null; const p = parse(c.backgroundColor); const a = p.length > 3 ? p[3] : 1; if (a > 0.9) return p; } return [255, 255, 255]; };
+  const bgOf = el => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e); if (c.backgroundImage !== "none") return null; const p = rgba(c.backgroundColor); if (p && p[3] > 0.9) return p; } return [255, 255, 255, 1]; };
   const textEls = [...document.body.getElementsByTagName("*")].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 1) && vis(e)).slice(0, 1500);
   const low = []; let checked = 0;
   for (const e of textEls) {
-    const c = getComputedStyle(e); const fg = parse(c.color); const bg = bgOf(e);
-    if (!bg || (fg.length > 3 && fg[3] < 0.9)) continue;
+    const c = getComputedStyle(e); const fg = rgba(e instanceof SVGElement ? c.fill : c.color); const bg = bgOf(e);
+    if (!bg || !fg || fg[3] < 0.9) continue;
     checked++;
-    const L1 = lum(fg), L2 = lum(bg); const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    const cr = ratio(fg, bg);
     const size = parseFloat(c.fontSize), bold = parseInt(c.fontWeight) >= 700;
     const need = size >= 24 || (bold && size >= 18.66) ? 3 : 4.5;
-    if (ratio < need) low.push(it(e, ratio.toFixed(2) + ":1 (wymagane " + need + ":1)"));
+    if (cr < need) low.push(it(e, cr.toFixed(2) + ":1 (wymagane " + need + ":1)"));
   }
   color.push(C(low.length ? (low.length > 5 ? "bad" : "warn") : "ok", "Kontrast tekstu (WCAG AA)", low.length + " problemów na " + checked + " sprawdzonych", low, "Elementy z tłem-obrazkiem lub gradientem są pomijane."));
   return [["Fokus i klawiatura", focus], ["Nazwy i etykiety", names], ["Struktura", struct], ["Kolory", color]];
 }
 
-async function fetchHeaders() {
+async function fetchHeaders(u) {
+  u = u || location.href;
   let r;
-  try { r = await fetch(location.href, { method: "HEAD", cache: "no-store", credentials: "include" }); if (r.status === 405 || r.status === 501) throw 0; }
-  catch { r = await fetch(location.href, { cache: "no-store", credentials: "include" }); }
+  try { r = await fetch(u, { method: "HEAD", cache: "no-store", credentials: "include" }); if (r.status === 405 || r.status === 501) throw 0; }
+  catch { r = await fetch(u, { cache: "no-store", credentials: "include" }); }
   const h = {}; r.headers.forEach((v, k) => h[k] = v); return h;
 }
 
 function pageSec(h) {
+  const known = !!h, noHead = "nie sprawdzono – przeładuj stronę z otwartym F12 i przeskanuj ponownie";
   h = h || {};
   const tr = [], hd = [], content = [], data = [];
   const https = location.protocol === "https:";
   tr.push(C(https ? "ok" : (location.hostname === "localhost" || location.hostname === "127.0.0.1") ? "info" : "bad", "HTTPS", location.protocol.replace(":", "")));
   tr.push(C(window.isSecureContext ? "ok" : "warn", "Secure context", window.isSecureContext ? "tak" : "nie"));
   const hsts = h["strict-transport-security"]; const age = hsts && +((/max-age=(\d+)/.exec(hsts) || [])[1] || 0);
-  tr.push(C(!https ? "info" : !hsts ? "bad" : age >= 15552000 ? "ok" : "warn", "Strict-Transport-Security (HSTS)", hsts || "brak", null, "Zalecane: max-age=31536000; includeSubDomains"));
+  tr.push(C(!https || !known ? "info" : !hsts ? "bad" : age >= 15552000 ? "ok" : "warn", "Strict-Transport-Security (HSTS)", hsts || (known ? "brak" : noHead), null, "Zalecane: max-age=31536000; includeSubDomains"));
 
   const metaCsp = document.querySelector('meta[http-equiv="Content-Security-Policy" i]');
   const csp = h["content-security-policy"] || (metaCsp && metaCsp.content);
@@ -510,7 +549,7 @@ function pageSec(h) {
     if (!/base-uri/.test(csp)) iss.push("brak base-uri");
     hd.push(C(iss.length ? "warn" : "ok", "Content-Security-Policy", iss.length ? "słabości: " + iss.join(", ") : "OK" + (metaCsp && !h["content-security-policy"] ? " (z <meta>)" : ""), csp.split(";").map(s => ({ text: s.trim() })).filter(x => x.text)));
   }
-  const xfo = h["x-frame-options"]; const fa = csp && /frame-ancestors/.test(csp);
+  const xfo = h["x-frame-options"]; const fa = /frame-ancestors/.test(h["content-security-policy"] || "");
   hd.push(C(xfo || fa ? "ok" : "bad", "Ochrona przed clickjackingiem", xfo ? "X-Frame-Options: " + xfo : fa ? "CSP frame-ancestors" : "brak X-Frame-Options i frame-ancestors"));
   hd.push(C((h["x-content-type-options"] || "").toLowerCase() === "nosniff" ? "ok" : "warn", "X-Content-Type-Options", h["x-content-type-options"] || "brak (powinno być nosniff)"));
   const rp = h["referrer-policy"] || (document.querySelector('meta[name="referrer"]') || {}).content;
@@ -522,15 +561,16 @@ function pageSec(h) {
   hd.push(C(leak.length ? "warn" : "ok", "Ujawnianie technologii/wersji", leak.length ? leak.length + " nagłówków" : "brak", leak.map(k => ({ text: k + ": " + h[k] })), "Ułatwia atakującemu dobranie exploitów pod konkretną wersję."));
   const acao = h["access-control-allow-origin"];
   if (acao) hd.push(C(acao === "*" && h["access-control-allow-credentials"] === "true" ? "bad" : acao === "*" ? "warn" : "info", "CORS na dokumencie", "Access-Control-Allow-Origin: " + acao));
-  hd.push(C("info", "Wszystkie nagłówki odpowiedzi", Object.keys(h).length, Object.entries(h).map(([k, v]) => ({ text: k + ": " + v }))));
+  hd.push(C("info", "Wszystkie nagłówki odpowiedzi", Object.keys(h).length, Object.entries(h).map(([k, v]) => ({ text: k + ": " + (k === "set-cookie" ? v.replace(/(^|\n)([^=;\n]+=)[^;\n]*/g, "$1$2…") : v) }))));
+  if (!known) hd.forEach((c, i) => { if (!(csp && c.label === "Content-Security-Policy") && !(rp && c.label === "Referrer-Policy")) hd[i] = C("info", c.label, noHead); });
 
   if (https) {
     const mixed = [...document.querySelectorAll("[src], link[href], form[action], object[data]")].filter(e => /^http:\/\//i.test(e.getAttribute("src") || e.getAttribute("href") || e.getAttribute("action") || e.getAttribute("data") || ""));
     content.push(C(mixed.length ? "bad" : "ok", "Mixed content (http:// na https)", mixed.length, mixed.map(e => it(e))));
   }
   const insecureForms = [...document.forms].filter(f => /^http:\/\//i.test(f.getAttribute("action") || "") || (!https && f.querySelector("input[type=password]")));
-  content.push(C(insecureForms.length ? "bad" : "ok", "Formularze wysyłane bez HTTPS", insecureForms.length, insecureForms.map(f => it(f, f.action))));
-  const getPass = [...document.forms].filter(f => f.querySelector("input[type=password]") && (f.method || "get").toLowerCase() === "get" && f.getAttribute("action"));
+  content.push(C(insecureForms.length ? "bad" : "ok", "Formularze wysyłane bez HTTPS", insecureForms.length, insecureForms.map(f => it(f, actionOf(f)))));
+  const getPass = [...document.forms].filter(f => f.querySelector("input[type=password]") && methodOf(f) === "get" && f.getAttribute("action"));
   content.push(C(getPass.length ? "bad" : "ok", "Hasło wysyłane metodą GET", getPass.length, getPass.map(f => it(f))));
   const sameHost = u => { try { return new URL(u, location.href).origin === location.origin; } catch { return true; } };
   const ext = [...document.querySelectorAll("script[src], link[rel=stylesheet][href]")].filter(e => !sameHost(e.src || e.href));
@@ -549,14 +589,14 @@ function pageSec(h) {
   while (tw.nextNode() && comments.length < 200) { const t = tw.currentNode.textContent; if (/todo|fixme|password|haslo|hasło|api[_-]?key|secret|token|debug|admin/i.test(t)) comments.push({ text: t.trim().slice(0, 200) }); }
   content.push(C(comments.length ? "warn" : "ok", "Podejrzane komentarze HTML", comments.length, comments));
   const secrets = [];
-  for (const s of inline) { const m = s.textContent.match(/(api[_-]?key|secret|access[_-]?token|private[_-]?key|password)\s*[:=]\s*["'][^"']{8,}["']|AKIA[0-9A-Z]{16}|sk_live_[0-9a-zA-Z]{10,}|AIza[0-9A-Za-z_-]{35}/gi); if (m) m.slice(0, 5).forEach(x => secrets.push({ sel: sel(s), text: x.slice(0, 120) })); }
+  for (const s of inline) { const m = s.textContent.match(/(api[_-]?key|secret|access[_-]?token|private[_-]?key|password)\s*[:=]\s*["'](?=[^"'\s]*\d|[^"'\s]{24,})[^"'\s]{8,}["']|AKIA[0-9A-Z]{16}|sk_live_[0-9a-zA-Z]{10,}|AIza[0-9A-Za-z_-]{35}/gi); if (m) m.slice(0, 5).forEach(x => secrets.push({ sel: sel(s), text: mask(x) })); }
   content.push(C(secrets.length ? "bad" : "ok", "Możliwe sekrety w kodzie strony", secrets.length, secrets, "Klucze Google (AIza…) bywają publiczne z założenia, ale sprawdź ich ograniczenia."));
 
   const jwt = /^eyJ[\w-]+\.[\w-]+\.[\w-]*$/;
   const stor = [];
   for (const [name, st] of [["localStorage", (() => { try { return localStorage; } catch { return null; } })()], ["sessionStorage", (() => { try { return sessionStorage; } catch { return null; } })()]]) {
     if (!st) continue;
-    for (let i = 0; i < st.length; i++) { const k = st.key(i), v = st.getItem(k) || ""; if (jwt.test(v.replace(/^"|"$/g, "")) || /token|auth|session|jwt|password|secret/i.test(k)) stor.push({ text: name + " → " + k + " = " + v.slice(0, 60) + (v.length > 60 ? "…" : "") }); }
+    for (let i = 0; i < st.length; i++) { const k = st.key(i), v = st.getItem(k) || ""; if (jwt.test(v.replace(/^"|"$/g, "")) || /token|auth|session|jwt|password|secret/i.test(k)) stor.push({ text: name + " → " + k + " = " + v.slice(0, 4) + "… (" + v.length + " znaków)" }); }
   }
   data.push(C(stor.length ? "warn" : "ok", "Tokeny/sesje w localStorage", stor.length, stor, "Dane w localStorage są czytelne dla każdego skryptu, więc jeden XSS wystarczy do kradzieży sesji. Lepiej trzymać je w cookie HttpOnly."));
   const pwAuto = [...document.querySelectorAll("input[type=password]")].filter(i => !i.autocomplete || i.autocomplete === "on");
@@ -565,6 +605,7 @@ function pageSec(h) {
 }
 
 async function pageSecDeep(h) {
+  const known = !!h;
   h = h || {};
   const libs = [], code = [], forms = [], leaks = [], cfg = [];
   const sameOrigin = u => { try { return new URL(u, location.href).origin === location.origin; } catch { return false; } };
@@ -577,8 +618,7 @@ async function pageSecDeep(h) {
   try { add("jquery-ui", w.jQuery && w.jQuery.ui && w.jQuery.ui.version, "jQuery.ui"); } catch { }
   try { add("angularjs", w.angular && w.angular.version && w.angular.version.full, "window.angular"); } catch { }
   try { add("bootstrap", (w.bootstrap && w.bootstrap.Tooltip && w.bootstrap.Tooltip.VERSION) || (w.jQuery && w.jQuery.fn && w.jQuery.fn.tooltip && w.jQuery.fn.tooltip.Constructor && w.jQuery.fn.tooltip.Constructor.VERSION), "bootstrap"); } catch { }
-  try { add("lodash", w._ && w._.VERSION && w._.templateSettings && w._.VERSION, "window._"); } catch { }
-  try { add("underscore", w._ && w._.VERSION && !w._.templateSettings && w._.VERSION, "window._"); } catch { }
+  try { add(w._ && (w._.runInContext || w._.assignIn || w._.forOwn) ? "lodash" : "underscore", w._ && w._.VERSION, "window._"); } catch { }
   try { add("moment", w.moment && w.moment.version, "window.moment"); } catch { }
   try { add("vue", w.Vue && w.Vue.version, "window.Vue"); } catch { }
   try { add("handlebars", w.Handlebars && w.Handlebars.VERSION, "window.Handlebars"); } catch { }
@@ -595,11 +635,11 @@ async function pageSecDeep(h) {
     "angularjs": [["999", "AngularJS 1.x nie jest wspierany od 2022 (liczne XSS / sandbox escape)"]],
     "bootstrap": [["3.4.1", "XSS w data-template/tooltip (CVE-2019-8331)"], ["4.3.1", "XSS w tooltip/popover (CVE-2019-8331)", "4"]],
     "lodash": [["4.17.21", "Command injection / prototype pollution (CVE-2021-23337, CVE-2020-8203)"]],
-    "underscore": [["1.13.6", "Arbitrary code execution w _.template (CVE-2021-23358)"]],
+    "underscore": [["1.12.1", "Arbitrary code execution w _.template (CVE-2021-23358)"]],
     "moment": [["2.29.4", "ReDoS / path traversal (CVE-2022-31129, CVE-2022-24785)"]],
     "vue": [["3.0.0", "Vue 2 nie jest wspierany od 31.12.2023"]],
     "handlebars": [["4.7.7", "Prototype pollution / RCE w szablonach (CVE-2021-23369)"]],
-    "dompurify": [["3.1.3", "Obejście sanitizacji (CVE-2024-45801, CVE-2024-47875)"]],
+    "dompurify": [["3.1.3", "Obejście sanitizacji (CVE-2024-45801, CVE-2024-47875)", "3"], ["2.5.4", "Obejście sanitizacji (CVE-2024-45801, CVE-2024-47875)"]],
     "axios": [["1.8.2", "SSRF / wyciek poświadczeń przy absolutnych URL (CVE-2025-27152)"], ["0.21.2", "ReDoS (CVE-2021-3749)"]],
   };
   const libItems = [], vulnItems = [];
@@ -630,7 +670,7 @@ async function pageSecDeep(h) {
     [/sk-[A-Za-z0-9_-]{20,}T3BlbkFJ[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{40,}/g, "OpenAI API key"], [/sk-ant-[A-Za-z0-9_-]{30,}/g, "Anthropic API key"],
     [/SG\.[\w-]{22}\.[\w-]{43}/g, "SendGrid key"], [/(mongodb(\+srv)?|postgres(ql)?|mysql|redis):\/\/[^\s"'`:]+:[^\s"'`@]+@[^\s"'`]+/g, "Connection string z hasłem"],
     [/https:\/\/discord(app)?\.com\/api\/webhooks\/\d+\/[\w-]+/g, "Discord webhook"], [/eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, "Zahardkodowany JWT"],
-    [/["'](?:secret|client_secret|private_key|api_secret|password)["']\s*:\s*["'][^"']{8,}["']/gi, "Sekret w obiekcie"],
+    [/["'](?:secret|client_secret|private_key|api_secret|password)["']\s*:\s*["'](?=[^"'\s]*\d|[^"'\s]{24,})[^"'\s]{8,}["']/gi, "Sekret w obiekcie"],
   ];
   for (const s of sources) {
     const t = s.text, counts = [];
@@ -640,7 +680,7 @@ async function pageSecDeep(h) {
     for (const l of lines) if (l.length < 600 && SOURCES.test(l) && /innerHTML|outerHTML|document\.write|eval\(|insertAdjacentHTML|\.html\(|\.src\s*=|location\s*=|location\.href\s*=/.test(l)) { domxss.push({ text: s.name.slice(-50) + ":  " + l.trim().slice(0, 220) }); if (domxss.length > 40) break; }
     const sm = t.match(/\/\/[#@]\s*sourceMappingURL=([^\s'"]+)/);
     if ((sm && !sm[1].startsWith("data:")) || s.map) maps.push({ text: s.name.slice(-90) + " → " + (s.map || sm[1]) });
-    for (const [re, n] of SECRET_RE) { const m = t.match(re); if (m) m.slice(0, 3).forEach(x => secrets.push({ text: n + ": " + x.slice(0, 18) + "…" + "  (" + s.name.slice(-50) + ")" })); }
+    for (const [re, n] of SECRET_RE) { const m = t.match(re); if (m) m.slice(0, 3).forEach(x => secrets.push({ text: n + ": " + mask(x) + "  (" + s.name.slice(-50) + ")" })); }
     (t.match(/["'`](\/api\/[\w\-/.{}$:]+|\/v\d\/[\w\-/.]+|\/graphql\b|\/admin[\w\-/]*|https?:\/\/[\w.-]+\/api\/[\w\-/.]*)["'`]/g) || []).slice(0, 80).forEach(e => endpoints.add(e.slice(1, -1)));
     (t.match(/https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[\w-]+\.(local|internal|lan|test|dev|staging)\b)(:\d+)?[^\s"'`]*/g) || []).slice(0, 5).forEach(x => devLeft.push({ text: x + "  (" + s.name.slice(-50) + ")" }));
   }
@@ -652,31 +692,24 @@ async function pageSecDeep(h) {
   code.push(C("info", "Wykryte endpointy API", endpoints.size, [...endpoints].sort().map(e => ({ text: e }))));
   code.push(C("info", "Przeanalizowany kod", sources.length + " skryptów, " + (bytes / 1048576).toFixed(2) + " MB"));
 
-  try {
-    if (typeof getEventListeners === "function") {
-      const ls = (getEventListeners(window).message || []).map(l => l.listener);
-      const noOrigin = ls.filter(f => { const s = Function.prototype.toString.call(f); return !/\.origin\b/.test(s); });
-      code.push(C(noOrigin.length ? "warn" : ls.length ? "ok" : "info", "Listenery postMessage bez sprawdzania origin", noOrigin.length + " z " + ls.length, noOrigin.map(f => ({ text: Function.prototype.toString.call(f).replace(/\s+/g, " ").slice(0, 200) })), "Każda strona może wysłać wiadomość do Twojego okna. Handler musi sprawdzać event.origin."));
-    }
-  } catch { }
   const wsUnsafe = performance.getEntriesByType("resource").filter(r => /^ws:/.test(r.name));
   if (location.protocol === "https:") code.push(C(wsUnsafe.length ? "bad" : "ok", "Nieszyfrowane WebSockety (ws://)", wsUnsafe.length, wsUnsafe.map(r => ({ text: r.name }))));
 
   const csrfRe = /csrf|xsrf|_token|authenticity|nonce|__requestverification|form_key|state/i;
-  const posts = [...document.forms].filter(f => (f.method || "").toLowerCase() === "post");
-  const noCsrf = posts.filter(f => ![...f.elements].some(e => csrfRe.test(e.name || "") || csrfRe.test(e.id || "")) && !document.querySelector('meta[name*="csrf" i]'));
-  forms.push(C(noCsrf.length ? "warn" : posts.length ? "ok" : "info", "Formularze POST bez tokenu CSRF", noCsrf.length + " z " + posts.length, noCsrf.map(f => it(f, f.action)), "Brak ukrytego pola z tokenem i <meta csrf>. Jeśli ochrona idzie przez SameSite cookies lub nagłówek, możesz to zignorować."));
-  const extForms = [...document.forms].filter(f => f.getAttribute("action") && !sameOrigin(f.action));
-  forms.push(C(extForms.length ? "warn" : "ok", "Formularze wysyłane na obcą domenę", extForms.length, extForms.map(f => it(f, f.action))));
+  const posts = [...document.forms].filter(f => methodOf(f) === "post");
+  const noCsrf = posts.filter(f => ![...f.querySelectorAll("input, select, textarea")].some(e => csrfRe.test(e.name || "") || csrfRe.test(e.id || "")) && !document.querySelector('meta[name*="csrf" i]'));
+  forms.push(C(noCsrf.length ? "warn" : posts.length ? "ok" : "info", "Formularze POST bez tokenu CSRF", noCsrf.length + " z " + posts.length, noCsrf.map(f => it(f, actionOf(f))), "Brak ukrytego pola z tokenem i <meta csrf>. Jeśli ochrona idzie przez SameSite cookies lub nagłówek, możesz to zignorować."));
+  const extForms = [...document.forms].filter(f => f.getAttribute("action") && !sameOrigin(actionOf(f)));
+  forms.push(C(extForms.length ? "warn" : "ok", "Formularze wysyłane na obcą domenę", extForms.length, extForms.map(f => it(f, actionOf(f)))));
   const pwNoForm = [...document.querySelectorAll("input[type=password]")].filter(i => !i.form);
   forms.push(C(pwNoForm.length ? "info" : "ok", "Pola hasła poza <form>", pwNoForm.length, pwNoForm.map(i => it(i))));
   const hiddenSens = [...document.querySelectorAll("input[type=hidden]")].filter(i => /price|amount|total|cena|role|admin|is_?admin|user_?id|discount|permission/i.test(i.name) && i.value);
   forms.push(C(hiddenSens.length ? "warn" : "ok", "Wrażliwe wartości w ukrytych polach", hiddenSens.length, hiddenSens.map(i => it(i, i.name + "=" + i.value.slice(0, 40))), "Cena, rola czy ID użytkownika w input hidden da się podmienić. Serwer musi to weryfikować."));
   const redirRe = /[?&](redirect|redirect_uri|redirect_url|return|returnto|return_url|returnurl|next|url|goto|dest|destination|continue|callback|target|r|u)=([^&]+)/i;
-  const redir = [...document.querySelectorAll("a[href], form[action]")].map(e => [e, e.href || e.action]).filter(([, u]) => { const m = redirRe.exec(u); return m && /^(https?%3A|https?:|%2F%2F|\/\/)/i.test(m[2]); });
+  const redir = [...document.querySelectorAll("a[href], form[action]")].map(e => [e, e.tagName === "FORM" ? actionOf(e) : e.href]).filter(([, u]) => { if (typeof u !== "string") return false; const m = redirRe.exec(u); return m && /^(https?%3A|https?:|%2F%2F|\/\/)/i.test(m[2]); });
   forms.push(C(redir.length ? "warn" : "ok", "Parametry przekierowań z pełnym URL (open redirect)", redir.length, redir.map(([e, u]) => it(e, u.slice(0, 140))), "Jeśli serwer nie ma białej listy, ktoś może przekierować użytkownika na phishing."));
   const sensUrl = /[?&#](token|access_token|id_token|api_?key|apikey|password|passwd|pwd|secret|session|sid|auth|jwt|code)=([^&#]{6,})/i;
-  const urlLeaks = [location.href, ...[...document.querySelectorAll("a[href], [src]")].map(e => e.href || e.src)].filter(u => sensUrl.test(u));
+  const urlLeaks = [location.href, ...[...document.querySelectorAll("a[href], [src]")].map(e => e.href || e.src)].filter(u => typeof u === "string" && sensUrl.test(u));
   forms.push(C(urlLeaks.length ? "bad" : "ok", "Tokeny/hasła w adresach URL", urlLeaks.length, [...new Set(urlLeaks)].map(u => ({ text: u.replace(/(=)[^&#]{6}([^&#]*)/g, "$1******").slice(0, 160) })), "Trafiają do historii, logów serwera i nagłówka Referer."));
   const sandboxBad = [...document.querySelectorAll("iframe[sandbox]")].filter(f => /allow-scripts/.test(f.sandbox) && /allow-same-origin/.test(f.sandbox));
   forms.push(C(sandboxBad.length ? "warn" : "ok", "Iframe z sandbox allow-scripts + allow-same-origin", sandboxBad.length, sandboxBad.map(f => it(f)), "To połączenie praktycznie znosi sandbox, bo ramka może sama usunąć atrybut."));
@@ -688,7 +721,7 @@ async function pageSecDeep(h) {
   const ips = [...new Set(html.match(/\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b/g) || [])];
   leaks.push(C(ips.length ? "warn" : "ok", "Prywatne adresy IP w HTML", ips.length, ips.map(i => ({ text: i }))));
   const debug = ["x-debug-token", "x-debug-token-link", "x-runtime", "x-aspnet-version", "x-backend-server", "x-upstream", "x-served-by", "x-litespeed-cache", "x-varnish", "x-amz-cf-pop"].filter(k => h[k]);
-  leaks.push(C(debug.some(k => /debug|backend|upstream/.test(k)) ? "bad" : debug.length ? "info" : "ok", "Nagłówki debug/infrastruktury", debug.length, debug.map(k => ({ text: k + ": " + h[k] })), "x-debug-token oznacza włączony profiler (np. Symfony), a to krytyczny wyciek."));
+  if (known) leaks.push(C(debug.some(k => /debug|backend|upstream/.test(k)) ? "bad" : debug.length ? "info" : "ok", "Nagłówki debug/infrastruktury", debug.length, debug.map(k => ({ text: k + ": " + h[k] })), "x-debug-token oznacza włączony profiler (np. Symfony), a to krytyczny wyciek."));
   const errs = /(Warning|Fatal error|Notice|Parse error)<\/b>:|Stack trace:|Traceback \(most recent call last\)|at [\w.$]+\([\w.]+\.java:\d+\)|SQLSTATE\[|You have an error in your SQL syntax|ORA-\d{5}|Microsoft OLE DB|Whoops! There was an error|Server Error in '\/' Application/;
   const em = html.match(errs);
   leaks.push(C(em ? "bad" : "ok", "Komunikaty błędów / stack trace na stronie", em ? "znaleziono: " + em[0] : "brak"));
@@ -707,24 +740,48 @@ async function pageSecDeep(h) {
   }
   const hsts = h["strict-transport-security"] || "";
   if (hsts) cfg.push(C(/includesubdomains/i.test(hsts) && /preload/i.test(hsts) ? "ok" : "info", "HSTS includeSubDomains + preload", hsts));
-  cfg.push(C(h["cache-control"] && /no-store|private/.test(h["cache-control"]) ? "ok" : document.querySelector("input[type=password]") ? "warn" : "info", "Cache-Control dokumentu", h["cache-control"] || "brak", null, "Strony z danymi użytkownika powinny mieć no-store/private."));
-  cfg.push(C(h["x-xss-protection"] && !/^0/.test(h["x-xss-protection"]) ? "info" : "ok", "X-XSS-Protection (przestarzały)", h["x-xss-protection"] || "brak (dobrze)", null, "Powinien być 0 albo nieobecny. Stary filtr XSS sam tworzył podatności."));
+  if (known) cfg.push(C(h["cache-control"] && /no-store|private/.test(h["cache-control"]) ? "ok" : document.querySelector("input[type=password]") ? "warn" : "info", "Cache-Control dokumentu", h["cache-control"] || "brak", null, "Strony z danymi użytkownika powinny mieć no-store/private."));
+  if (known) cfg.push(C(h["x-xss-protection"] && !/^0/.test(h["x-xss-protection"]) ? "info" : "ok", "X-XSS-Protection (przestarzały)", h["x-xss-protection"] || "brak (dobrze)", null, "Powinien być 0 albo nieobecny. Stary filtr XSS sam tworzył podatności."));
   return [["Biblioteki", libs], ["Analiza kodu JS", code], ["Formularze i URL", forms], ["Wycieki informacji", leaks], ["Konfiguracja – szczegóły", cfg]];
 }
 
-async function pageSecProbe() {
+function pageMessageListeners() {
+  const src = f => Function.prototype.toString.call(f);
+  const ls = (getEventListeners(window).message || []).map(l => l.listener);
+  const noOrigin = ls.filter(f => !/\.origin\b/.test(src(f)));
+  return C(noOrigin.length ? "warn" : ls.length ? "ok" : "info", "Listenery postMessage bez sprawdzania origin", noOrigin.length + " z " + ls.length, noOrigin.map(f => ({ text: src(f).replace(/\s+/g, " ").slice(0, 200) })), "Każda strona może wysłać wiadomość do Twojego okna. Handler musi sprawdzać event.origin.");
+}
+
+function pageProbeTarget() {
   const base = location.origin;
-  const get = async (p) => {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
-    try {
-      const r = await fetch(base + p, { credentials: "omit", cache: "no-store", redirect: "manual", signal: ctl.signal });
-      const ab = r.type === "opaqueredirect" ? new ArrayBuffer(0) : await r.arrayBuffer();
-      const head = new TextDecoder("latin1").decode(ab.slice(0, 4000));
-      return { status: r.status, type: r.headers.get("content-type") || "", len: ab.byteLength, head, redirect: r.type === "opaqueredirect" };
-    } catch (e) { return { status: 0, err: String(e) }; } finally { clearTimeout(t); }
-  };
+  const dirs = [...new Set([...document.querySelectorAll("script[src], link[href], img[src]")].map(e => { try { const u = new URL(e.src || e.href); return u.origin === base ? u.pathname.replace(/[^/]+$/, "") : null; } catch { return null; } }).filter(d => d && d !== "/"))].slice(0, 8);
+  return { base, host: location.host, dirs };
+}
+
+async function probeGet(url) {
+  const LIMIT = 65536;
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
+  const chunks = []; let got = 0, r = null, done = false;
+  try {
+    r = await fetch(url, { credentials: "omit", cache: "no-store", redirect: "manual", signal: ctl.signal });
+    if (r.body) {
+      const reader = r.body.getReader();
+      while (got < LIMIT) { const x = await reader.read(); if (x.done) { done = true; break; } chunks.push(x.value); got += x.value.length; }
+    }
+  } catch (e) { if (!r) return { status: 0, failed: true, type: "", len: 0, size: 0, head: "" }; }
+  finally { clearTimeout(t); ctl.abort(); }
+  const buf = new Uint8Array(got); let o = 0;
+  for (const c of chunks) { buf.set(c, o); o += c.length; }
+  return { status: r.status, type: r.headers.get("content-type") || "", len: Math.min(got, LIMIT), size: done ? got : Number(r.headers.get("content-length")) || got, partial: !done && r.type !== "opaqueredirect", head: new TextDecoder("latin1").decode(buf.slice(0, 4000)) };
+}
+
+async function secProbe() {
+  const { base, host, dirs } = await runInPage(pageProbeTarget);
+  if (!/^https?:/.test(base)) throw new Error("test działa tylko na stronach http i https");
+  const C = (status, label, value, items, desc) => ({ status, label, value: String(value ?? ""), items: (items || []).slice(0, 150), count: (items || []).length, desc: desc || "" });
+  const get = p => probeGet(base + p);
   const rnd = await get("/adt-" + Math.random().toString(36).slice(2) + ".txt");
-  const isSoft = r => rnd.status === 200 && r.status === 200 && Math.abs(r.len - rnd.len) < Math.max(80, rnd.len * 0.05);
+  const isSoft = r => rnd.status === 200 && r.status === 200 && Math.abs(r.len - rnd.len) < Math.max(80, rnd.len * 0.05) && r.head.slice(0, 64) === rnd.head.slice(0, 64);
   const P = [
     ["/.git/HEAD", r => /^ref: refs\//.test(r.head), "bad", "Repozytorium .git publicznie – można pobrać cały kod i historię"],
     ["/.git/config", r => /\[core\]/.test(r.head), "bad", "Konfiguracja .git publicznie"],
@@ -773,11 +830,10 @@ async function pageSecProbe() {
     ["/adminer.php", r => /Adminer/.test(r.head), "bad", "Adminer dostępny publicznie"],
     ["/crossdomain.xml", r => /allow-access-from domain="\*"/.test(r.head), "warn", "crossdomain.xml z domain=\"*\""],
   ];
-  const results = []; const queue = [...P];
-  const worker = async () => { while (queue.length) { const [path, test, sev, why] = queue.shift(); const r = await get(path); if (r.status >= 200 && r.status < 300 && !isSoft(r) && test(r)) results.push({ path, sev, why, r }); } };
+  const results = [], failed = []; const queue = [...P];
+  const worker = async () => { while (queue.length) { const [path, test, sev, why] = queue.shift(); const r = await get(path); if (r.failed) failed.push({ text: path }); if (r.status >= 200 && r.status < 300 && !isSoft(r) && test(r)) results.push({ path, sev, why, r }); } };
   await Promise.all(Array.from({ length: 6 }, worker));
 
-  const dirs = [...new Set([...document.querySelectorAll("script[src], link[href], img[src]").values()].map(e => { try { const u = new URL(e.src || e.href); return u.origin === base ? u.pathname.replace(/[^/]+$/, "") : null; } catch { return null; } }).filter(d => d && d !== "/"))].slice(0, 8);
   const listing = [];
   for (const d of dirs) { const r = await get(d); if (r.status === 200 && /<title>Index of|Directory listing for|<h1>Index of/i.test(r.head)) listing.push({ text: d }); }
 
@@ -787,15 +843,17 @@ async function pageSecProbe() {
 
   const out = [];
   const crit = results.filter(x => x.sev === "bad"), med = results.filter(x => x.sev === "warn"), low = results.filter(x => x.sev === "info");
-  const toItem = x => ({ text: x.path + "  →  " + x.why + "  (HTTP " + x.r.status + ", " + kb(x.r.len) + ")" });
-  out.push(C(crit.length ? "bad" : "ok", "Krytyczne pliki dostępne publicznie", crit.length ? crit.length + " znalezionych" : "nic nie znaleziono", crit.map(toItem), "Sprawdzono " + P.length + " ścieżek: .git, .env, kopie configów, zrzuty SQL, phpinfo, panele baz danych, actuatory, profilery…"));
-  out.push(C(med.length ? "warn" : "ok", "Ujawnione pliki/informacje", med.length, med.map(toItem)));
+  const toItem = x => ({ text: x.path + "  →  " + x.why + "  (HTTP " + x.r.status + ", " + (x.r.partial ? "≥ " : "") + fmtSize(x.r.size) + ")" });
+  const okOr = failed.length ? "info" : "ok", miss = "nie sprawdzono " + failed.length + " z " + P.length + " ścieżek (brak odpowiedzi)";
+  if (failed.length) out.push(C("warn", "Test niepełny", miss, failed, "Serwer nie odpowiedział na część zapytań. Brak wyników nie oznacza, że plików nie ma."));
+  out.push(C(crit.length ? "bad" : okOr, "Krytyczne pliki dostępne publicznie", crit.length ? crit.length + " znalezionych" : failed.length ? miss : "nic nie znaleziono", crit.map(toItem), "Sprawdzono " + P.length + " ścieżek: .git, .env, kopie configów, zrzuty SQL, phpinfo, panele baz danych, actuatory, profilery…"));
+  out.push(C(med.length ? "warn" : okOr, "Ujawnione pliki/informacje", med.length, med.map(toItem)));
   if (low.length) out.push(C("info", "Publiczna dokumentacja API", low.length, low.map(toItem)));
   out.push(C(listing.length ? "warn" : "ok", "Listing katalogów (Index of)", listing.length ? listing.length + " katalogów" : "wyłączony (sprawdzono " + dirs.length + ")", listing));
   out.push(C(sec.status === 200 && /Contact:/i.test(sec.head) ? "ok" : "info", "security.txt", sec.status === 200 && /Contact:/i.test(sec.head) ? "jest" : "brak (/.well-known/security.txt)", sec.status === 200 ? sec.head.split("\n").slice(0, 10).map(l => ({ text: l })) : [], "Mówi badaczom bezpieczeństwa, gdzie zgłaszać luki."));
   out.push(C(robotsSens.length ? "warn" : "info", "robots.txt ujawnia wrażliwe ścieżki", robots.status === 200 ? robotsSens.length + " ścieżek" : "brak robots.txt", robotsSens.map(l => ({ text: l })), "Disallow nie chroni niczego, a tylko podpowiada atakującemu, gdzie szukać."));
-  out.push(C("info", "Odpowiedź na nieistniejący adres", "HTTP " + rnd.status + (isSoft({ status: 200, len: rnd.len }) && rnd.status === 200 ? " (soft-404 – wyniki filtrowane)" : "")));
-  return [["Aktywny test serwera (" + location.host + ")", out]];
+  out.push(C("info", "Odpowiedź na nieistniejący adres", (rnd.failed ? "brak odpowiedzi" : "HTTP " + rnd.status) + (rnd.status === 200 ? " (soft-404 – wyniki filtrowane)" : "")));
+  return [["Aktywny test serwera (" + host + ")", out]];
 }
 
 function pageSeo() {
@@ -834,30 +892,31 @@ function pageSeo() {
   tech.push(C(emptyLinks.length ? "warn" : "ok", "Puste linki (#, javascript:)", emptyLinks.length, emptyLinks.map(a => it(a))));
   const words = (document.body.innerText || "").split(/\s+/).filter(Boolean).length;
   tech.push(C(words < 250 ? "warn" : "ok", "Ilość tekstu", words + " słów"));
-  const noAlt = [...document.images].filter(i => !i.alt);
+  const noAlt = [...document.images].filter(i => !i.hasAttribute("alt"));
   tech.push(C(noAlt.length ? "warn" : "ok", "Obrazy bez alt", noAlt.length, noAlt.map(i => it(i))));
   return [["Meta", meta], ["Social i ikony", social], ["Treść i dane", tech]];
 }
 
 async function getMainHeaders() {
-  const url = await evalRaw("location.href");
+  const url = (await evalRaw("location.href")).split("#")[0];
   const fromHar = await new Promise(res => chrome.devtools.network.getHAR(har => {
-    const e = (har.entries || []).find(x => x.request.url === url && x.response && x.response.status && x.response.headers.length);
+    const hits = (har.entries || []).filter(x => x.request.url.split("#")[0] === url && x.response && x.response.status && x.response.headers.length).reverse();
+    const e = hits.find(x => x._resourceType === "document") || hits[0];
     res(e ? Object.fromEntries(e.response.headers.map(h => [h.name.toLowerCase(), h.value])) : null);
   }));
-  return fromHar || await runAsync(fetchHeaders);
+  return fromHar || await runAsync(fetchHeaders, url).catch(() => fetchHeaders(url));
 }
 async function getCookieChecks() {
   const url = await evalRaw("location.href");
   const resp = await new Promise(res => chrome.runtime.sendMessage({ type: "cookies", url }, r => res(r || { error: chrome.runtime.lastError && chrome.runtime.lastError.message })));
   if (!resp || resp.error) return [{ status: "info", label: "Cookies", value: "nie udało się pobrać: " + (resp && resp.error), items: [], count: 0 }];
   const https = url.startsWith("https:");
-  const sens = /sess|sid|token|auth|jwt|login|user|remember|csrf|xsrf/i;
+  const sens = /sess|sid|token|auth|jwt|login|user|remember/i, csrf = /csrf|xsrf/i;
   const items = [], bad = [], warn = [];
   for (const c of resp.cookies) {
     const p = [];
     if (https && !c.secure) p.push("brak Secure");
-    if (!c.httpOnly && sens.test(c.name)) p.push("brak HttpOnly (sesyjne!)");
+    if (!c.httpOnly && sens.test(c.name) && !csrf.test(c.name)) p.push("brak HttpOnly (sesyjne!)");
     if (c.sameSite === "no_restriction" && !c.secure) p.push("SameSite=None bez Secure");
     if (c.sameSite === "unspecified") p.push("SameSite nieustawione");
     if (c.expirationDate && c.expirationDate - Date.now() / 1000 > 400 * 86400) p.push("ważne > 400 dni");
@@ -875,15 +934,21 @@ async function getCookieChecks() {
 const SCANS = {
   async perf() { await runInPage(installObservers); await new Promise(r => setTimeout(r, 300)); return runInPage(pagePerf); },
   async resp() { return runInPage(pageResp); },
-  async a11y() { return runInPage(pageA11y); },
+  async a11y() {
+    let emu = false;
+    if (!await evalRaw("document.hasFocus()")) { try { await bg({ type: "focus-emu", tabId: TAB_ID, on: true }); emu = true; } catch { } }
+    try { return await runInPage(pageA11y); }
+    finally { if (emu) await bg({ type: "focus-emu", tabId: TAB_ID, on: false }).catch(() => { }); }
+  },
   async sec() {
-    let h = {};
+    let h = null;
     try { h = await getMainHeaders(); } catch (e) { toast("Nie udało się pobrać nagłówków: " + e.message); }
     const groups = await runInPage(pageSec, h);
     const ck = await getCookieChecks();
     groups.find(g => g[0] === "Dane w przeglądarce")[1].unshift(...ck);
     try { groups.push(...await runAsync(pageSecDeep, h, 30000)); }
     catch (e) { groups.push(["Głębsze testy", [{ status: "info", label: "Głębsze testy", value: "błąd: " + e.message, items: [], count: 0 }]]); }
+    try { const c = await runInPage(pageMessageListeners); (groups.find(g => g[0] === "Analiza kodu JS") || groups.at(-1))[1].push(c); } catch { }
     if (probeGroups) groups.push(...probeGroups);
     return groups;
   },
@@ -894,7 +959,7 @@ async function scan(k) {
   const box = $("#" + k + "Results");
   box.innerHTML = '<p class="hint">Skanuję…</p>';
   try {
-    const groups = await SCANS[k]();
+    const groups = cleanGroups(await SCANS[k]());
     lastResults[k] = groups;
     renderChecks(box, groups);
     scores[k] = scoreOf(groups);
@@ -1074,7 +1139,9 @@ $("#netClear").onclick = () => { netRows.length = 0; renderNet(); };
 
 chrome.devtools.network.getHAR(har => (har.entries || []).forEach(addNet));
 chrome.devtools.network.onRequestFinished.addListener(addNet);
+let navCount = 0;
 chrome.devtools.network.onNavigated.addListener(() => {
+  navCount++;
   netRows.length = 0;
   for (const k in scores) delete scores[k];
   for (const k in lastResults) delete lastResults[k];
@@ -1090,7 +1157,9 @@ let probeGroups = null;
 $("#secProbe").onclick = async () => {
   const b = $("#secProbe"); b.disabled = true; b.textContent = "Sprawdzam serwer…";
   try {
-    probeGroups = await runAsync(pageSecProbe, null, 120000);
+    const nav = navCount, found = cleanGroups(await secProbe());
+    if (nav !== navCount) throw new Error("strona została przeładowana w trakcie testu");
+    probeGroups = found;
     if (lastResults.sec) {
       lastResults.sec = lastResults.sec.filter(g => !g[0].startsWith("Aktywny test")).concat(probeGroups);
       renderChecks($("#secResults"), lastResults.sec);
@@ -1145,7 +1214,7 @@ async function buildHtml(d, opts) {
   const logo = await getLogo();
   const items = c => opts.withItems && c.items && c.items.length
     ? "<ul>" + c.items.slice(0, opts.maxItems).map(i => "<li>" + esc(i.text) + (i.sel ? '<code>' + esc(i.sel) + "</code>" : "") + "</li>").join("") + (c.count > opts.maxItems ? "<li class=more>… i " + (c.count - opts.maxItems) + " więcej</li>" : "") + "</ul>" : "";
-  const check = c => '<div class="chk ' + c.status + '"><div class="row"><span class="st">' + ST[c.status] + '</span><b>' + esc(c.label) + '</b><span class="val">' + esc(c.value) + "</span>" + (c.count ? '<span class="cnt">' + c.count + "</span>" : "") + "</div>" + (c.desc ? '<p class="desc">' + esc(c.desc) + "</p>" : "") + items(c) + "</div>";
+  const check = c => '<div class="chk ' + esc(c.status) + '"><div class="row"><span class="st">' + ST[c.status] + '</span><b>' + esc(c.label) + '</b><span class="val">' + esc(c.value) + "</span>" + (c.count ? '<span class="cnt">' + esc(c.count) + "</span>" : "") + "</div>" + (c.desc ? '<p class="desc">' + esc(c.desc) + "</p>" : "") + items(c) + "</div>";
   const date = new Date(d.date).toLocaleString("pl-PL");
   return `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Raport AstroDevs – ${esc(d.title || d.url)}</title>
@@ -1205,7 +1274,7 @@ function buildMd(d, opts) {
   return s;
 }
 function buildCsv(d) {
-  const q = v => '"' + String(v ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ") + '"';
+  const q = v => '"' + String(v ?? "").replace(/\s*\r?\n\s*/g, " ").replace(/^(?=\s*[=+\-@\t])/, "'").replace(/"/g, '""') + '"';
   const rows = [["Kategoria", "Grupa", "Status", "Test", "Wartość", "Liczba", "Elementy"]];
   for (const x of d.sections) for (const [g, cs] of x.groups) for (const c of cs)
     rows.push([x.name, g, ST[c.status], c.label, c.value, c.count, c.items.map(i => i.text).join(" | ")]);
@@ -1266,4 +1335,10 @@ renderScores();
 runInPage(installObservers).catch(() => { });
 loadOverview();
 
-chrome.runtime.connect({ name: "adt-panel-" + chrome.devtools.inspectedWindow.tabId });
+let panelPort = null;
+function keepPort() {
+  try { panelPort = chrome.runtime.connect({ name: "adt-panel-" + chrome.devtools.inspectedWindow.tabId }); } catch { return; }
+  panelPort.onDisconnect.addListener(() => { void chrome.runtime.lastError; panelPort = null; setTimeout(keepPort, 500); });
+}
+keepPort();
+setInterval(() => { try { if (panelPort) panelPort.postMessage(1); } catch { } }, 20000);
