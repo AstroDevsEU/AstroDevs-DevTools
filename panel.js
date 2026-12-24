@@ -841,10 +841,10 @@ function pageSeo() {
 
 async function getMainHeaders() {
   const url = await evalRaw("location.href");
-  const fromHar = await new Promise(res => chrome.devtools.network.getHAR(har => {
+  const fromHar = chrome.devtools.network && chrome.devtools.network.getHAR ? await new Promise(res => chrome.devtools.network.getHAR(har => {
     const e = (har.entries || []).find(x => x.request.url === url && x.response && x.response.status && x.response.headers.length);
     res(e ? Object.fromEntries(e.response.headers.map(h => [h.name.toLowerCase(), h.value])) : null);
-  }));
+  })) : null;
   return fromHar || await runAsync(fetchHeaders);
 }
 async function getCookieChecks() {
@@ -1072,9 +1072,9 @@ $("#focusTrack").onclick = toggleFocusTrack;
 ["#netFilter", "#netType", "#netErrors"].forEach(s => $(s).addEventListener("input", renderNet));
 $("#netClear").onclick = () => { netRows.length = 0; renderNet(); };
 
-chrome.devtools.network.getHAR(har => (har.entries || []).forEach(addNet));
-chrome.devtools.network.onRequestFinished.addListener(addNet);
-chrome.devtools.network.onNavigated.addListener(() => {
+if (chrome.devtools.network && chrome.devtools.network.getHAR) chrome.devtools.network.getHAR(har => (har.entries || []).forEach(addNet));
+if (chrome.devtools.network && chrome.devtools.network.onRequestFinished) chrome.devtools.network.onRequestFinished.addListener(addNet);
+if (chrome.devtools.network && chrome.devtools.network.onNavigated) chrome.devtools.network.onNavigated.addListener(() => {
   netRows.length = 0;
   for (const k in scores) delete scores[k];
   for (const k in lastResults) delete lastResults[k];

@@ -19,8 +19,10 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 const S = {};
+const HAS_DEBUGGER = !!chrome.debugger;
 const send = (tabId, method, params) => chrome.debugger.sendCommand({ tabId }, method, params || {});
 async function attach(tabId) {
+  if (!HAS_DEBUGGER) throw new Error("Firefox nie udostępnia API chrome.debugger. Emulacja CDP, zrzuty ekranu i pomiar pokrycia CSS/JS są dostępne w Chrome/Brave/Edge.");
   if (S[tabId]) return S[tabId];
   await chrome.debugger.attach({ tabId }, "1.3");
   S[tabId] = { emu: false, cov: false, sheets: {}, scripts: {} };
@@ -30,12 +32,14 @@ async function maybeDetach(tabId) {
   const s = S[tabId];
   if (s && !s.emu && !s.cov) { delete S[tabId]; try { await chrome.debugger.detach({ tabId }); } catch { } }
 }
-chrome.debugger.onDetach.addListener(src => { delete S[src.tabId]; });
-chrome.debugger.onEvent.addListener((src, method, p) => {
-  const s = S[src.tabId]; if (!s) return;
-  if (method === "CSS.styleSheetAdded") s.sheets[p.header.styleSheetId] = { url: p.header.sourceURL || (p.header.isInline ? "(inline <style>)" : "(css)"), length: p.header.length };
-  if (method === "Debugger.scriptParsed") s.scripts[p.scriptId] = { url: p.url || "(inline/eval)", length: p.length || (p.endOffset || 0) };
-});
+if (HAS_DEBUGGER) {
+  chrome.debugger.onDetach.addListener(src => { delete S[src.tabId]; });
+  chrome.debugger.onEvent.addListener((src, method, p) => {
+    const s = S[src.tabId]; if (!s) return;
+    if (method === "CSS.styleSheetAdded") s.sheets[p.header.styleSheetId] = { url: p.header.sourceURL || (p.header.isInline ? "(inline <style>)" : "(css)"), length: p.header.length };
+    if (method === "Debugger.scriptParsed") s.scripts[p.scriptId] = { url: p.url || "(inline/eval)", length: p.length || (p.endOffset || 0) };
+  });
+}
 
 async function emulate({ tabId, device, net, cpu }) {
   const s = await attach(tabId);
@@ -147,7 +151,7 @@ const handlers = {
   "unlock-get": () => chrome.storage.local.get("unlock").then(s => ({ on: s.unlock !== false })),
   "unlock-set": m => setUnlock(!!m.on).then(on => ({ on })),
   "emulate": m => emulate(m),
-  "emu-state": m => Promise.resolve({ active: !!(S[m.tabId] && S[m.tabId].emu), cov: !!(S[m.tabId] && S[m.tabId].cov) }),
+  "emu-state": m => Promise.resolve({ active: !!(S[m.tabId] && S[m.tabId].emu), cov: !!(S[m.tabId] && S[m.tabId].cov), supported: HAS_DEBUGGER }),
   "coverage-start": m => coverageStart(m),
   "coverage-stop": m => coverageStop(m),
   "screenshot": m => screenshot(m),
@@ -173,6 +177,6 @@ chrome.runtime.onConnect.addListener(port => {
   const tabId = +m[1];
   port.onDisconnect.addListener(async () => {
     try { await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, world: "MAIN", func: cleanupPage }); } catch { }
-    if (S[tabId]) { S[tabId].emu = S[tabId].cov = false; await maybeDetach(tabId); }
+    if (S[tabId]) { S[tabId].emu = S[tabId].cov = false; if (HAS_DEBUGGER) await maybeDetach(tabId); }
   });
 });

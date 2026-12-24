@@ -8,12 +8,12 @@
 
 <p align="center">
   <b>Your own F12 tab for website audits: performance, accessibility, security, SEO and client-ready reports.</b><br>
-  Extension for Brave, Chrome and Edge · Manifest V3 · no server, no data collection
+  Extension for Firefox, Brave, Chrome and Edge · Manifest V3 · no server, no data collection
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Manifest-V3-ffffff?style=flat-square&labelColor=111111" alt="Manifest V3">
-  <img src="https://img.shields.io/badge/Brave%20·%20Chrome%20·%20Edge-supported-ffffff?style=flat-square&labelColor=111111" alt="Browsers">
+  <img src="https://img.shields.io/badge/Firefox%20·%20Brave%20·%20Chrome%20·%20Edge-supported-ffffff?style=flat-square&labelColor=111111" alt="Browsers">
   <img src="https://img.shields.io/badge/license-MIT-ffffff?style=flat-square&labelColor=111111" alt="MIT">
   <img src="https://img.shields.io/badge/dependencies-0-ffffff?style=flat-square&labelColor=111111" alt="Zero dependencies">
 </p>
@@ -59,6 +59,16 @@ git clone https://github.com/AstroDevs/AstroDevs-DevTools.git
 </table>
 
 To update: `git pull`, click ↻ on the extension card and reopen F12.
+
+### Firefox
+
+Firefox does not implement Chrome's `debugger` API. Page scans, audits, link checks, reports and DevTools unlock work; device/network/CPU emulation, screenshots and CSS/JS coverage require Chrome, Brave or Edge.
+
+1. Run `./build-firefox.ps1` in PowerShell from the project folder.
+2. Open `about:debugging#/runtime/this-firefox` and click **Load Temporary Add-on…**.
+3. Select `dist/firefox/manifest.json`, then open DevTools with F12.
+
+This temporary add-on must be loaded again after restarting Firefox.
 
 ## <img src="docs/emotes/camera.png" height="28" align="top" alt=""> Screenshots
 

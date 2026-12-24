@@ -118,7 +118,7 @@
       <button id="shotFull">Zrzut całej strony</button>
       <span id="emuState" class="hint"></span>
     </div>
-    <p class="hint">Działa przez chrome.debugger, więc Brave pokaże pasek „AstroDevs DevTools debuguje tę przeglądarkę”. To normalne. Pasek znika po „Resetuj” albo po zamknięciu F12. Po zmianie urządzenia przeskanuj stronę jeszcze raz, a wyniki będą dla tego ekranu i łącza.</p>
+    <p class="hint">W Chrome, Brave i Edge emulacja używa chrome.debugger; przeglądarka pokaże wtedy pasek debugowania. Firefox nie udostępnia tego API, więc emulacja urządzeń, sieci, CPU i zrzuty ekranu są tam wyłączone. Pozostałe skany i raporty działają normalnie.</p>
   </section>
 
   <section id="links" class="tab">
